@@ -34,8 +34,12 @@ jobs:
           TAG=$(date +"%Y.%m.%d-%H%M")
           echo "TAG=${TAG}" >> $GITHUB_ENV
 
-          curl -sSL https://static2.fnnas.com/fnpack/fnpack-1.0.4-linux-amd64 -o fnpack
+          curl -sSL https://static2.fnnas.com/fnpack/fnpack-1.3.4-linux-amd64 -o fnpack
           sudo chmod +x fnpack
+
+          # 写入签名证书与私钥（来自 GitHub Secrets）
+          echo "${{ secrets.DEVELOPER_CRT }}" > developer.crt
+          echo "${{ secrets.DEVELOPER_KEY }}" > developer.key
 
           echo "| 图标 | 应用名称 | 版本 | 平台 | 大小 | 描述 |" > apps-list.md
           echo "| :---: | :--- | :--- | :--- | :--- | :--- |" >> apps-list.md
@@ -46,7 +50,7 @@ jobs:
             echo "Building ${APP} ..."
 
             # ./fnpack create ${APP} --without-ui true  # 如果不需要 UI, 可以启用此行
-            ./fnpack build --directory ${APP}
+            ./fnpack build --directory ${APP} --key developer.key --cert developer.crt
 
             APPNAME=$(grep -E '^appname[[:space:]]*=' "$APP/manifest" | sed -E 's/^[^=]+=[[:space:]]*//; s/^[[:space:]]+//; s/[[:space:]]+$//; s/^"{1,3}//; s/"{1,3}$//')
             VERSION=$(grep -E '^version[[:space:]]*=' "$APP/manifest" | sed -E 's/^[^=]+=[[:space:]]*//; s/^[[:space:]]+//; s/[[:space:]]+$//; s/^"{1,3}//; s/"{1,3}$//')

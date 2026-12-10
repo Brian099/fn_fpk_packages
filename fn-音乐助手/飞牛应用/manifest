@@ -1,0 +1,16 @@
+appname = music-toolkit
+version = 2.1.6
+display_name = 音乐工具箱
+desc = 音乐格式一致性检查、AcoustID 声学指纹智能去重、真假无损频谱鉴别、歌单获取导出与飞牛音乐原生管理工具。安装后请在「应用中心 → 音乐工具箱 → 设置 → 权限」中勾选音乐所在文件夹以授权曲库目录，并重启应用生效。
+source = thirdparty
+platform = x86
+maintainer = Giraff
+maintainer_url = https://www.giraff.fun/
+distributor = Giraff
+distributor_url = https://www.giraff.fun/
+service_port = 6826
+checkport = true
+ctl_stop = true
+desktop_uidir = ui
+desktop_applaunchname = music-toolkit.Application
+changelog = 2.1.6 歌单封面支持本地上传替换与历史封面保存；卸载时可选择是否删除应用数据。

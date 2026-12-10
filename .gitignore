@@ -5,5 +5,10 @@
 *.bak
 *.db
 
+# 开发者签名材料（私钥/证书，勿提交）
+developer.key
+developer.csr
+developer.crt
+
 # macOS
 **/.DS_Store

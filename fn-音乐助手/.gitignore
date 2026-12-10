@@ -1,0 +1,27 @@
+# 二进制产物
+music-toolkit
+music-toolkit.exe
+music-toolkit-linux-*
+*.exe
+
+# 运行时数据与输出目录
+data/
+output/
+_recycle_bin/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# IDE 与系统文件
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 飞牛原生打包临时产物
+飞牛应用/app/music-toolkit-linux-*
+collapse.png
+
+# 飞牛安装包改由 GitHub Release 附件分发，不再入库
+飞牛应用/music-toolkit.fpk

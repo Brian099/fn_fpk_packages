@@ -1,0 +1,17 @@
+appname = anniversary-reminder
+version = 1.0.1
+display_name = 纪念日
+desc = 精致优雅的重要节日、生日、结婚纪念日、周期日程倒计时与智能循环提醒应用，支持公历与农历双向计算，支持独立多用户隔离。
+source = thirdparty
+platform = all
+maintainer = Giraff
+maintainer_url = https://giraff.fun
+distributor = Giraff
+distributor_url = https://giraff.fun
+desktop_uidir = ui
+desktop_applaunchname = anniversary-reminder.Application
+service_port = 6921
+checkport = true
+ctl_stop = true
+install_dep_apps = nodejs_v22
+changelog = 1.0.1 版本更新。
