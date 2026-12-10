@@ -89,34 +89,13 @@ jobs:
           echo "" >> apps-list.md
           echo "![](https://img.shields.io/github/downloads/${REPO}/${TAG}/total)" >> apps-list.md
 
-          if ! command -v jq >/dev/null 2>&1; then
-            sudo apt update >/dev/null 2>&1 && sudo apt install -y jq >/dev/null 2>&1
-          fi
-          # Update README.md
-          python3 - << 'EOF'
-          import os
-          if os.path.exists('README.md') and os.path.exists('apps-list.md'):
-              with open('README.md', 'r', encoding='utf-8') as f:
-                  readme = f.read()
-              with open('apps-list.md', 'r', encoding='utf-8') as f:
-                  apps_list = f.read()
-              start_marker = '<!-- APPS_LIST_START -->'
-              end_marker = '<!-- APPS_LIST_END -->'
-              if start_marker in readme and end_marker in readme:
-                  parts_start = readme.split(start_marker)
-                  parts_end = parts_start[1].split(end_marker)
-                  new_readme = parts_start[0] + start_marker + '\n' + apps_list + '\n' + end_marker + parts_end[1]
-                  with open('README.md', 'w', encoding='utf-8') as f:
-                      f.write(new_readme)
-          EOF
-
       - name: Check and Push
         if: success()
         run: |
           echo "Git push ..."
           # git checkout main
           git pull
-          status=$(git status -s | grep -E "fnpack.json|README.md" | awk '{printf " %s", $2}')
+          status=$(git status -s | grep -E "fnpack.json" | awk '{printf " %s", $2}')
           if [ -n "${status}" ]; then
             git add ${status}
             git commit -m "update $(date '+%Y-%m-%d %H:%M:%S')"
