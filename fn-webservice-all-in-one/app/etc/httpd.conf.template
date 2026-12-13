@@ -1,0 +1,24 @@
+ServerRoot "${TRIM_BINDIR}/apache/etc/apache2"
+PidFile ${TRIM_PKGVAR}/apache.pid
+ErrorLog ${TRIM_PKGVAR}/apache-error.log
+Listen ${TRIM_APACHE_PORT}
+ServerName localhost
+LoadModule mpm_prefork_module ${TRIM_BINDIR}/apache/usr/lib/apache2/modules/mod_mpm_prefork.so
+LoadModule authz_core_module ${TRIM_BINDIR}/apache/usr/lib/apache2/modules/mod_authz_core.so
+LoadModule dir_module ${TRIM_BINDIR}/apache/usr/lib/apache2/modules/mod_dir.so
+LoadModule mime_module ${TRIM_BINDIR}/apache/usr/lib/apache2/modules/mod_mime.so
+LoadModule proxy_module ${TRIM_BINDIR}/apache/usr/lib/apache2/modules/mod_proxy.so
+LoadModule proxy_fcgi_module ${TRIM_BINDIR}/apache/usr/lib/apache2/modules/mod_proxy_fcgi.so
+TypesConfig ${TRIM_BINDIR}/apache/etc/mime.types
+DirectoryIndex index.php index.html
+DocumentRoot ${TRIM_PKGVAR}/www
+<Directory ${TRIM_PKGVAR}/www>
+    Options Indexes FollowSymLinks
+    AllowOverride None
+    Require all granted
+</Directory>
+# 用户站点（由管理面板维护）
+IncludeOptional ${TRIM_PKGETC}/vhosts/*.conf
+<FilesMatch \.php$>
+    SetHandler "proxy:unix:${TRIM_PKGVAR}/php82-fpm.sock|fcgi://localhost"
+</FilesMatch>

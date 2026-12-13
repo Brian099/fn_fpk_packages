@@ -6,7 +6,7 @@ services:
     environment:
       - MYTV_BACKEND_SECRET=${wizard_key}
     volumes:
-      - ${wizard_data}:/var/www/html/files
+      - ${TRIM_PKGVAR}:/var/www/html/files
     ports: 
       - "${wizard_port}:80"
     restart: always

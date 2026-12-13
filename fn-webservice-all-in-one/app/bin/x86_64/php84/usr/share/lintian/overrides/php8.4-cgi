@@ -1,0 +1,4 @@
+php8.4-cgi: embedded-library usr/bin/php-cgi8.4: file
+php8.4-cgi: embedded-library file [usr/lib/php/*/fileinfo.so]
+php8.4-cgi: embedded-library usr/lib/cgi-bin/php8.4: file
+php8.4-cgi: embedded-library file [usr/lib/php/*/fileinfo.so]

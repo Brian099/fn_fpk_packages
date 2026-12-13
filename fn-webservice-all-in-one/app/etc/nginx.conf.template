@@ -1,0 +1,61 @@
+user webstack;
+pid ${TRIM_PKGVAR}/nginx.pid;
+error_log ${TRIM_PKGVAR}/nginx-error.log;
+events {
+    worker_connections 1024;
+}
+http {
+    client_body_temp_path ${TRIM_PKGVAR}/nginx/client_temp;
+    proxy_temp_path ${TRIM_PKGVAR}/nginx/proxy_temp;
+    fastcgi_temp_path ${TRIM_PKGVAR}/nginx/fastcgi_temp;
+    uwsgi_temp_path ${TRIM_PKGVAR}/nginx/uwsgi_temp;
+    scgi_temp_path ${TRIM_PKGVAR}/nginx/scgi_temp;
+
+    include ${TRIM_PKGETC}/mime.types;
+    default_type application/octet-stream;
+    sendfile on;
+    client_max_body_size 1024M;
+    gzip on;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+    access_log ${TRIM_PKGVAR}/nginx/access.log;
+
+    # 用户站点（由管理面板维护）
+    include ${TRIM_PKGETC}/sites/*.conf;
+
+    # 数据库管理（phpMyAdmin）
+    server {
+        listen ${TRIM_PMA_PORT};
+        server_name _;
+        root ${TRIM_APPDEST}/phpmyadmin;
+        index index.php;
+
+        location / {
+            try_files $uri $uri/ /index.php?$query_string;
+        }
+
+        location ~ \.php$ {
+            fastcgi_pass unix:${TRIM_PKGVAR}/php82-fpm.sock;
+            fastcgi_index index.php;
+            fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+            include ${TRIM_PKGETC}/fastcgi_params;
+        }
+    }
+
+    server {
+        listen ${TRIM_NGINX_PORT} default_server;
+        server_name _;
+        root ${TRIM_PKGVAR}/www;
+        index index.html index.php;
+
+        location / {
+            try_files $uri $uri/ =404;
+        }
+
+        location ~ \.php$ {
+            fastcgi_pass unix:${TRIM_PKGVAR}/php82-fpm.sock;
+            fastcgi_index index.php;
+            fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+            include ${TRIM_PKGETC}/fastcgi_params;
+        }
+    }
+}

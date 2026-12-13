@@ -1,0 +1,2 @@
+php8.2-dev: script-not-executable usr/lib/php/20220829/build/run-tests.php
+php8.2-dev: script-not-executable usr/lib/php/20200930/build/gen_stub.php

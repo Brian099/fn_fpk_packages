@@ -1,0 +1,27 @@
+# ===== 飞牛建站（webstack） .gitignore =====
+
+# 打包产物
+*.fpk
+
+# 运行时数据与日志
+*.log
+*.pid
+*.sock
+
+# 本地数据库
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 构建临时目录
+.buildtmp-*/
+
+# 说明：app/bin/（约 737MB 组件二进制）与 app/phpmyadmin/（约 56MB）是应用内自带依赖。
+# 默认保留以保持仓库可完整打包；若想大幅缩小仓库体积，可取消下面两行注释（克隆后需自行重新获取）。
+# app/bin/
+# app/phpmyadmin/

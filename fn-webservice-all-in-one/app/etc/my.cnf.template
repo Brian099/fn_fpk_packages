@@ -1,0 +1,8 @@
+[mysqld]
+basedir = ${TRIM_BINDIR}/mariadb/usr
+lc_messages_dir = ${TRIM_BINDIR}/mariadb/usr/share/mariadb
+datadir = ${TRIM_PKGVAR}/mariadb
+socket = ${TRIM_PKGVAR}/mariadb.sock
+port = ${TRIM_MARIADB_PORT}
+pid-file = ${TRIM_PKGVAR}/mariadb.pid
+log-error = ${TRIM_PKGVAR}/mariadb.log

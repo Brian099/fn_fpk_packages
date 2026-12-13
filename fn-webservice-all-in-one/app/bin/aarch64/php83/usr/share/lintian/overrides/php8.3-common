@@ -1,0 +1,5 @@
+php8.3-common: maintainer-script-empty prerm
+php8.3-common: non-standard-dir-perm var/lib/php/8.3/sessions/ 1733 != 0755
+php8.3-common: package-contains-empty-directory usr/lib/php/8.3/libexec/
+php8.3-common: missing-dependency-on-phpapi
+php8.3-common: embedded-library usr/lib/php/*/fileinfo.so: file

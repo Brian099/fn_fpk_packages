@@ -1,0 +1,8 @@
+#!/bin/bash
+# 卸载前停止所有组件进程
+DATA_DIR="${TRIM_PKGVAR}"
+if [ -f "$DATA_DIR/reverseproxy.pid" ]; then
+  kill "$(cat "$DATA_DIR/reverseproxy.pid" 2>/dev/null)" 2>/dev/null
+  rm -f "$DATA_DIR/reverseproxy.pid"
+fi
+exit 0

@@ -1,0 +1,2 @@
+php8.2-cli: embedded-library usr/bin/php8.2: file
+php8.2-cli: php-script-with-unusual-interpreter usr/bin/phar8.2.phar /usr/bin/php8.2

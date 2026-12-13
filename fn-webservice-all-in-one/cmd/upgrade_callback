@@ -1,0 +1,12 @@
+#!/bin/bash
+# 升级后：重新赋予执行权限与 80/443 绑定能力
+APP_DIR="${TRIM_APPDEST}"
+chmod +x "$APP_DIR/ui/index.cgi" 2>/dev/null
+chmod +x "$APP_DIR/server/sites_backend.sh" 2>/dev/null
+chmod +x "$APP_DIR/server/cert_issue.sh" 2>/dev/null
+find "$APP_DIR/bin" -type f \( -name 'nginx' -o -name 'apache2' -o -name 'php-fpm*' -o -name 'mariadbd' -o -name 'lego' \) -exec chmod +x {} \; 2>/dev/null
+if command -v setcap >/dev/null 2>&1; then
+  setcap cap_net_bind_service=+ep "$APP_DIR/bin/x86_64/nginx/usr/sbin/nginx" 2>/dev/null
+  setcap cap_net_bind_service=+ep "$APP_DIR/bin/aarch64/nginx/usr/sbin/nginx" 2>/dev/null
+fi
+exit 0

@@ -25,14 +25,14 @@ function copyDirRecursive(src, dest) {
 }
 
 const rootDir = path.resolve(__dirname, '..');
-const frontendDist = path.join(rootDir, 'frontend/dist');
-const backendDist = path.join(rootDir, 'backend/dist');
-const targetUi = path.join(rootDir, 'app/ui');
-const targetBackend = path.join(rootDir, 'app/backend');
+const frontendDist = path.join(rootDir, '源代码/frontend/dist');
+const backendDist = path.join(rootDir, '源代码/backend/dist');
+const targetUi = path.join(rootDir, '飞牛应用/app/ui');
+const targetBackend = path.join(rootDir, '飞牛应用/app/backend');
 
 console.log('Syncing fonts...');
-const rootFonts = path.join(rootDir, 'fonts');
-const publicFonts = path.join(rootDir, 'frontend/public/fonts');
+const rootFonts = path.join(rootDir, '源代码/fonts');
+const publicFonts = path.join(rootDir, '源代码/frontend/public/fonts');
 const uiFonts = path.join(targetUi, 'fonts');
 
 if (fs.existsSync(rootFonts)) {
@@ -55,7 +55,7 @@ if (fs.existsSync(backendDist)) {
 }
 
 // Copy backend package.json to app/backend/package.json
-const backendPkg = path.join(rootDir, 'backend/package.json');
+const backendPkg = path.join(rootDir, '源代码/backend/package.json');
 if (fs.existsSync(backendPkg)) {
   try {
     fs.copyFileSync(backendPkg, path.join(targetBackend, 'package.json'));
@@ -63,7 +63,7 @@ if (fs.existsSync(backendPkg)) {
 }
 
 // Copy backend node_modules to app/backend/node_modules if not exists or update non-locked
-const backendModules = path.join(rootDir, 'backend/node_modules');
+const backendModules = path.join(rootDir, '源代码/backend/node_modules');
 const targetModules = path.join(targetBackend, 'node_modules');
 
 console.log('Syncing backend node_modules to app/backend/node_modules...');

@@ -1,3 +1,5 @@
+# ===== fn_fpk_packages 应用源仓库 .gitignore =====
+
 !.gitkeep
 .vscode
 /fnpack*
@@ -12,3 +14,16 @@ developer.crt
 
 # macOS
 **/.DS_Store
+
+# 部署/调试脚本（含本机 SSH 密码、数据库密码、云 API 密钥等敏感信息，勿提交）
+.deploy/
+.deb-test/
+.tools/
+
+# Node.js / Python 依赖与缓存
+node_modules/
+__pycache__/
+*.pyc
+
+# 构建临时目录
+.buildtmp-*/

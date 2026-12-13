@@ -1,0 +1,3 @@
+php8.2-fpm: apache2-reverse-dependency-calls-wrapper-script postinst a2enconf
+php8.2-fpm: apache2-reverse-dependency-calls-wrapper-script postinst a2enmod
+php8.2-fpm: embedded-library usr/sbin/php-fpm8.2: file

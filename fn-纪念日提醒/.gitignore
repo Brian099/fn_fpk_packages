@@ -5,9 +5,6 @@ node_modules/
 # Build artifacts
 dist/
 staging/
-frontend/dist/
-backend/dist/
-app/backend/node_modules/
 *.fpk
 
 # Local databases & logs
