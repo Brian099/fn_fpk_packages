@@ -29,12 +29,12 @@
         "1.0.30": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/WebServer_v1.0.30.fpk",
-              "size": 8028273,
-              "sha256": "cbd6c82ef7c4b7b83219365483e94e956df1c8f312e6a0b21f28e0bd6586a3bb"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/WebServer_v1.0.30.fpk",
+              "size": 8028293,
+              "sha256": "e31ebbbd1df7eeac541c5f8fc91db2d3e608b24842d94537c41516d81a351a8d"
             }
           },
-          "updated_at": "2026-12-14T10:40:07+08:00"
+          "updated_at": "2026-12-14T11:06:59+08:00"
         }
       },
       "distributor_url": "https://giraff.fun",
@@ -60,12 +60,12 @@
         "1.0.24": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/musicwave_v1.0.24.fpk",
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/musicwave_v1.0.24.fpk",
               "size": 410020,
-              "sha256": "80b3fcde1457005e06ab0fbd3134d66613fddee1fe75e62d0d540c7a5df00f82"
+              "sha256": "7ac11c7ac8edc9e751e74590ab372a0ba0e692971e11524749c1f68a6d9b5718"
             }
           },
-          "updated_at": "2026-12-14T10:40:06+08:00"
+          "updated_at": "2026-12-14T11:06:57+08:00"
         }
       },
       "distributor": "Giraff",
@@ -92,12 +92,12 @@
         "1.0.1": {
           "packages": {
             "x86": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/video_transfer_v1.0.1.fpk",
-              "size": 405612,
-              "sha256": "4c29f79ffe42c100d99f3df01be4bd32b58bf56d6de38e03134df98fc20fa897"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/video_transfer_v1.0.1.fpk",
+              "size": 405610,
+              "sha256": "a1ed439ec916e0a85b31b53a56e4403f4393d4890c174ce4d9aefbe04182b606"
             }
           },
-          "updated_at": "2026-12-14T10:40:33+08:00"
+          "updated_at": "2026-12-14T11:07:18+08:00"
         }
       },
       "distributor": "fpk_docker",
@@ -123,12 +123,12 @@
         "1.0.0": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/xlist-strm_v1.0.0.fpk",
-              "size": 21028,
-              "sha256": "999cce866d8ced7243e8c901c8426d3a14fc7637e863dcb78bfb8f0add98a572"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/xlist-strm_v1.0.0.fpk",
+              "size": 21022,
+              "sha256": "204ab5147c963fb6be3496a6df91fc3e2636f445c0addf96f9925ceaff3e6a94"
             }
           },
-          "updated_at": "2026-12-14T10:41:05+08:00"
+          "updated_at": "2026-12-14T11:07:41+08:00"
         }
       },
       "distributor": "Giraff",
@@ -157,12 +157,12 @@
         "1.0.1": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/php8.2_v1.0.1.fpk",
-              "size": 15975355,
-              "sha256": "5081fffa72c458c2f00267d5e465aa80feb0cea7708179d9d92689ef50d63594"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/php8.2_v1.0.1.fpk",
+              "size": 15975368,
+              "sha256": "85f77e2a3b1d550a03e9a3db09a2f6cec0f2e52359bdea5f9acf2898480ddfc4"
             }
           },
-          "updated_at": "2026-12-14T10:40:24+08:00"
+          "updated_at": "2026-12-14T11:07:11+08:00"
         }
       },
       "icon_url": "./php8.2/ICON.PNG"
@@ -189,12 +189,12 @@
         "1.0.1": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/php8.3_v1.0.1.fpk",
-              "size": 17712298,
-              "sha256": "506c1479bd11e0abea6dd43eb8e54b1b1057f2734060c1a5da29f276986d0f83"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/php8.3_v1.0.1.fpk",
+              "size": 17712310,
+              "sha256": "fd50902e8d7929002947e07b57b2ae519298f7c80436814cbca8d4812d4f9f56"
             }
           },
-          "updated_at": "2026-12-14T10:40:25+08:00"
+          "updated_at": "2026-12-14T11:07:12+08:00"
         }
       },
       "icon_url": "./php8.3/ICON.PNG"
@@ -221,12 +221,12 @@
         "1.0.1": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/php8.4_v1.0.1.fpk",
-              "size": 19069434,
-              "sha256": "7c89ff6351c71fe7a405220dc9d63f3311ab231e196526a31b008bdbd7f423d2"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/php8.4_v1.0.1.fpk",
+              "size": 19069421,
+              "sha256": "1c0ce77e0a49e66ef86b33c4f88fc4e8ff6afa26f3a84871c6a26718dde5bed5"
             }
           },
-          "updated_at": "2026-12-14T10:40:26+08:00"
+          "updated_at": "2026-12-14T11:07:13+08:00"
         }
       },
       "icon_url": "./php8.4/ICON.PNG"
@@ -252,12 +252,12 @@
         "1.1.4": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/NginxManager_v1.1.4.fpk",
-              "size": 7227270,
-              "sha256": "611351b5302f4e588120317e2337ec86ab1bb176f8b49792614e286bf2461d08"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/NginxManager_v1.1.4.fpk",
+              "size": 7227271,
+              "sha256": "3a4fccd4dc852df861132ab6ae7ce50f29b898052cea73685982e3b90878613c"
             }
           },
-          "updated_at": "2026-12-14T10:40:06+08:00"
+          "updated_at": "2026-12-14T11:06:58+08:00"
         }
       },
       "distributor": "Giraff",
@@ -284,12 +284,12 @@
         "1.0.4": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/notepad_v1.0.4.fpk",
-              "size": 8861809,
-              "sha256": "c544d9cad9cf92622277eb36cc4eb9193f0cecf15b1344e3e09b412bd6301d0d"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/notepad_v1.0.4.fpk",
+              "size": 8861588,
+              "sha256": "5cda5751f85bf83dce5ce286f0ba813d7916b5fd3f32257b37f0d6419e94fb89"
             }
           },
-          "updated_at": "2026-12-14T10:40:24+08:00"
+          "updated_at": "2026-12-14T11:07:11+08:00"
         }
       },
       "distributor": "laok",
@@ -321,12 +321,12 @@
         "1.0.10": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/ApacheManager_v1.0.10.fpk",
-              "size": 8266941,
-              "sha256": "e30e2ba51a8e94f00fdff7110b3edbb5ec29605b4b3eb1bb4420ad2c999fd66a"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/ApacheManager_v1.0.10.fpk",
+              "size": 8266952,
+              "sha256": "6eb96c241e899f1d858fbdf85f9f7a73799e197b51a95d9c7c0f5b58d981245e"
             }
           },
-          "updated_at": "2026-12-14T10:40:03+08:00"
+          "updated_at": "2026-12-14T11:06:55+08:00"
         }
       },
       "distributor": "Giraff",
@@ -355,12 +355,12 @@
         "1.0.4": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/phpMyAdmin_v1.0.4.fpk",
-              "size": 74373671,
-              "sha256": "8c6e6b88b1e1d960a79b7044fd013760ece71460685cb607659ba57bd7c76d69"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/phpMyAdmin_v1.0.4.fpk",
+              "size": 74373986,
+              "sha256": "dbdb68cc933712956ef62303bd57249cfc455337f8836d5e6163b96a426d91b9"
             }
           },
-          "updated_at": "2026-12-14T10:40:32+08:00"
+          "updated_at": "2026-12-14T11:07:17+08:00"
         }
       },
       "icon_url": "./phpMyAdmin/ICON.PNG"
@@ -387,12 +387,12 @@
         "12.2.2": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/MariaDB12_v12.2.2.fpk",
-              "size": 89568428,
-              "sha256": "4cbe3f8bdc878962eca6ae901d348a144ec4f82344d997041ea1c225a635cf1b"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/MariaDB12_v12.2.2.fpk",
+              "size": 89565044,
+              "sha256": "5bd75aa9b51fe47534cc4ff5fd0c0dc73014ba47ef0a7783415f6d3476fa25e4"
             }
           },
-          "updated_at": "2026-12-14T10:40:21+08:00"
+          "updated_at": "2026-12-14T11:07:09+08:00"
         }
       },
       "icon_url": "./MariaDB12/ICON.PNG"
@@ -418,12 +418,12 @@
         "1.0.113": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/appcenterThirdParty_v1.0.113.fpk",
-              "size": 7843819,
-              "sha256": "e5f867bf0f415bcd85647374489fc7d8a509300720b0f8b0ebfde6e00fc852d0"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/appcenterThirdParty_v1.0.113.fpk",
+              "size": 7843752,
+              "sha256": "8658982ea3224bd85fd8087be8743c1698bf8250d5f88682526c1aceb6a240ed"
             }
           },
-          "updated_at": "2026-12-14T10:40:09+08:00"
+          "updated_at": "2026-12-14T11:06:59+08:00"
         }
       },
       "distributor_url": "https://github.com/Giraff/FnDepot",
@@ -450,12 +450,12 @@
         "1.0.11": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/fn-reverseproxy_v1.0.11.fpk",
-              "size": 7460058,
-              "sha256": "bf409ae9fa8184ea57cdd7bae0b06361488ccd8b139be0bc928ae16aa490a2c9"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/fn-reverseproxy_v1.0.11.fpk",
+              "size": 7459991,
+              "sha256": "d3c7dc7e7aafb1d041a39a093d744e399c57bdc41ac99ffbf5f04fd58e3d0d84"
             }
           },
-          "updated_at": "2026-12-14T10:40:33+08:00"
+          "updated_at": "2026-12-14T11:07:18+08:00"
         }
       },
       "distributor": "laok",
@@ -485,12 +485,12 @@
         "1.0.11": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/fn-scheduledtask_v1.0.11.fpk",
-              "size": 121475,
-              "sha256": "898b111112bd6fa4a5a65667560467adf6647e2fa7af4911fb05dbdf721769f8"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/fn-scheduledtask_v1.0.11.fpk",
+              "size": 121464,
+              "sha256": "bde7808ea6aff19c0495cac56485a3bd47a9a77568954f493787dc698c68201c"
             }
           },
-          "updated_at": "2026-12-14T10:40:33+08:00"
+          "updated_at": "2026-12-14T11:07:18+08:00"
         }
       },
       "distributor": "laok",
@@ -524,12 +524,12 @@
           "updated_at": "2026-12-10T18:29:51+08:00"
         },
         "3.1.11": {
-          "updated_at": "2026-12-14T10:40:23+08:00",
+          "updated_at": "2026-12-14T11:07:10+08:00",
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/mytvadmin_v3.1.11.fpk",
-              "size": 48553,
-              "sha256": "6016ded3e48775fd34b888a845d8b7e4a93cdf751db4858a3b5bec4a892d81c3"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/mytvadmin_v3.1.11.fpk",
+              "size": 48550,
+              "sha256": "ac10a3e69c6f886ae8355af66ab4dc0b1e6fa3e9d7ab1afe89e1c95d82f3157c"
             }
           }
         }
@@ -559,12 +559,12 @@
         "1.0.1": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/imageadmin_v1.0.1.fpk",
-              "size": 28682424,
-              "sha256": "652742402a465a7733e7d353b090a496e0370ee356c2bed6ecc878737f6d9a39"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/imageadmin_v1.0.1.fpk",
+              "size": 28682343,
+              "sha256": "dcca707406d66b9d9823dd8af0c6ffbefd1ca1b926b6d754eda8daa6ea4a86cd"
             }
           },
-          "updated_at": "2026-12-14T10:40:05+08:00"
+          "updated_at": "2026-12-14T11:06:57+08:00"
         }
       },
       "distributor": "laok",
@@ -629,12 +629,12 @@
         "1.1.10": {
           "packages": {
             "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/mediaplayer_v1.1.10.fpk",
-              "size": 14650606,
-              "sha256": "cf44be7c13240192ddd41a5d5be0fe7b90de7be50f394e938fe350ddac94398b"
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/mediaplayer_v1.1.10.fpk",
+              "size": 14650551,
+              "sha256": "f082d826a0a7da8daa23e6845c1f5d6c19fcf9314cc49a41dd7434f423186d0c"
             }
           },
-          "updated_at": "2026-12-14T10:40:22+08:00"
+          "updated_at": "2026-12-14T11:07:10+08:00"
         }
       },
       "distributor_url": "https://github.com/kuai410022283/mediaplayer",
@@ -766,6 +766,16 @@
               "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/webstack_v1.4.20.fpk",
               "size": 236135864,
               "sha256": "9c3fb017120432f20e39115a9f931ec10b2f593300ea1a5b9877ad5fe207ed7c"
+            }
+          }
+        },
+        "1.4.21": {
+          "updated_at": "2026-12-14T11:07:41+08:00",
+          "packages": {
+            "all": {
+              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/webstack_v1.4.21.fpk",
+              "size": 236169020,
+              "sha256": "9f5aa9c86ed4bea9d24833658cd270ec73abac1eba644985f209951bbc68e058"
             }
           }
         }
