@@ -264,6 +264,18 @@ case "$ext_lc" in
   svg)
     mime="image/svg+xml"
     ;;
+  woff2)
+    mime="font/woff2"
+    ;;
+  woff)
+    mime="font/woff"
+    ;;
+  ttf)
+    mime="font/ttf"
+    ;;
+  eot)
+    mime="application/vnd.ms-fontobject"
+    ;;
   txt | log)
     mime="text/plain; charset=utf-8"
     ;;

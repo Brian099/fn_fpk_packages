@@ -1,5 +1,5 @@
 appname = webstack
-version = 1.4.20
+version = 1.4.21
 display_name = 飞牛建站
 desc = 飞牛原生建站中心：内置 Nginx/Apache 双引擎、PHP 8.2/8.3/8.4、MariaDB 与 phpMyAdmin，支持 ACME 泛域名证书、域名/端口建站，内置 WordPress、Typecho、ThinkPHP、Discuz 等常见 CMS 伪静态模板一键套用，全程图形化管理。
 platform = all
@@ -13,4 +13,4 @@ checkport = true
 ctl_stop = true
 desktop_uidir = ui
 desktop_applaunchname = webstack.main
-changelog = 1.4.20 新增顶部标题栏，修复侧栏 Logo 不可见与内容区双重内边距。
+changelog = 1.4.21 侧栏图标字体内联修复，背景/侧栏密度/卡片样式对齐系统设置。
