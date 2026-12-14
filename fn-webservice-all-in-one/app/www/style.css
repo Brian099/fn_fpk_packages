@@ -29,17 +29,28 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.layui-layout-admin .layui-header { display: none !important; }
+.layui-layout-admin .layui-header {
+  height: 48px; line-height: 48px;
+  background-color: var(--sidebar-bg) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  padding: 0 20px;
+}
+
+.fn-header-title {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 15px; font-weight: 600; color: var(--text-main);
+}
+.fn-header-title i { font-size: 18px; color: var(--primary-blue); }
 
 .layui-layout-admin .layui-side {
   background-color: var(--sidebar-bg) !important;
-  top: 0 !important; width: 220px;
+  top: 48px !important; width: 220px;
   border-right: 1px solid rgba(0, 0, 0, 0.05);
 }
 
 .layui-layout-admin .layui-body {
   background-color: var(--bg-color);
-  top: 0 !important; left: 220px; bottom: 0;
+  top: 48px !important; left: 220px; bottom: 0;
 }
 
 .layui-body > div {
@@ -68,6 +79,12 @@ body {
 }
 
 .layui-nav-tree .layui-nav-item a:hover { background-color: rgba(0, 0, 0, 0.04) !important; }
+
+.layui-nav-tree .layui-nav-item a .layui-icon {
+  font-size: 17px;
+  vertical-align: -2px;
+  margin-right: 10px;
+}
 
 .layui-nav-tree .layui-this { background-color: transparent !important; }
 .layui-nav-tree .layui-this > a,
