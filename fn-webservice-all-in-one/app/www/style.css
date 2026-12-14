@@ -1,27 +1,30 @@
 /* 
-  fnOS Native Style Overrides for webstack
-  Refined & Audited Production Version
+  飞牛建站（webstack）— 对齐 fnOS Semi Design 风格
 */
 
 :root {
   --primary-blue: #0066ff;
-  --bg-color: #f2f3f4;
-  --sidebar-bg: #fdfdfd;
-  --sidebar-active: #e4e6e9;
+  --primary-hover: #005eeb;
+  --primary-active: #0043b8;
+  --bg-color: #fafafa;
+  --sidebar-bg: #ffffff;
+  --sidebar-active-bg: #e6f2ff;
   --card-bg: #ffffff;
-  --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
-  --radius-lg: 16px;
-  --radius-md: 12px;
-  --radius-sm: 6px;
+  --card-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  --radius-card: 12px;
+  --radius-btn: 8px;
+  --radius-input: 6px;
   --text-main: #202327;
-  --text-secondary: #86868b;
-  --ctrl-height: 38px;
+  --text-secondary: #8a8a8a;
+  --ctrl-height: 36px;
 }
 
-/* --- 1. Global & Layout --- */
+/* --- 全局 --- */
 body {
   background-color: var(--bg-color);
   font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 22px;
   color: var(--text-main);
   -webkit-font-smoothing: antialiased;
 }
@@ -40,134 +43,130 @@ body {
 }
 
 .layui-body > div {
-  padding: 25px !important;
+  padding: 24px !important;
   min-height: 100%; display: flex; flex-direction: column; box-sizing: border-box;
 }
 
-/* --- 2. Sidebar Navigation --- */
+/* --- 侧边栏导航 --- */
 .layui-nav-tree {
   width: 100% !important;
   background-color: transparent !important;
-  padding: 15px 0 !important;
+  padding: 12px 0 !important;
 }
 
-.layui-nav-tree .layui-nav-item { margin-bottom: 6px; }
+.layui-nav-tree .layui-nav-item { margin-bottom: 4px; }
 
 .layui-nav-tree .layui-nav-item a {
-  height: 42px; line-height: 42px;
+  height: 40px; line-height: 40px;
   color: var(--text-main) !important;
-  border-radius: var(--radius-md);
-  margin: 0 10px !important;
+  border-radius: var(--radius-btn);
+  margin: 0 12px !important;
   transition: all 0.2s;
-  padding-left: 18px !important;
+  padding-left: 16px !important;
   position: relative; display: block; width: auto !important;
+  font-size: 14px;
 }
 
-.layui-nav-tree .layui-nav-item a:hover { background-color: rgba(0, 0, 0, 0.05) !important; }
+.layui-nav-tree .layui-nav-item a:hover { background-color: rgba(0, 0, 0, 0.04) !important; }
 
 .layui-nav-tree .layui-this { background-color: transparent !important; }
 .layui-nav-tree .layui-this > a,
 .layui-nav-tree .layui-this > a:hover {
-  background-color: var(--sidebar-active) !important;
+  background-color: var(--sidebar-active-bg) !important;
   color: var(--primary-blue) !important;
-  font-weight: 600;
-  border-radius: var(--radius-md) !important;
+  font-weight: 500;
+  border-radius: var(--radius-btn) !important;
 }
 
 .layui-this::after, .layui-nav-bar { display: none !important; }
 
-/* --- 3. Cards & Grid --- */
+/* --- 卡片 --- */
 .layui-card {
-  border-radius: var(--radius-lg) !important;
+  border-radius: var(--radius-card) !important;
   border: none !important;
   box-shadow: var(--card-shadow) !important;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
   background-color: var(--card-bg);
 }
 
 .layui-card-header {
   border-bottom: 1px solid rgba(0, 0, 0, 0.04) !important;
-  font-size: 15px; font-weight: 600; padding: 0 20px;
-  height: 50px; line-height: 50px;
+  font-size: 14px; font-weight: 600; padding: 0 20px;
+  height: 48px; line-height: 48px;
+  color: var(--text-main);
 }
 
 .layui-card-body { padding: 20px !important; }
 
-/* Eliminate the 10px side-padding from grid to align with edges */
+/* --- 栅格对齐 --- */
 .layui-row.layui-col-space20 { margin: 0 !important; }
-.layui-row.layui-col-space20 > [class*="layui-col-"] { padding: 10px !important; }
+.layui-row.layui-col-space20 > [class*="layui-col-"] { padding: 8px !important; }
 .layui-row.layui-col-space20 > [class*="layui-col-"]:first-child { padding-left: 0 !important; }
 .layui-row.layui-col-space20 > [class*="layui-col-"]:last-child { padding-right: 0 !important; }
 
-/* Status Cards Equal Height */
-.status-row {
-  display: flex !important;
-  flex-wrap: wrap;
-}
-.status-row > [class*="layui-col-"] {
-  display: flex !important;
-  flex-direction: column;
-}
-.status-row .layui-card {
-  flex: 1;
-  display: flex !important;
-  flex-direction: column;
-  margin-bottom: 0 !important;
-}
-.status-row .layui-card-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
+.status-row { display: flex !important; flex-wrap: wrap; }
+.status-row > [class*="layui-col-"] { display: flex !important; flex-direction: column; }
+.status-row .layui-card { flex: 1; display: flex !important; flex-direction: column; margin-bottom: 0 !important; }
+.status-row .layui-card-body { flex: 1; display: flex; flex-direction: column; }
 
-/* --- 4. Special Components (Banner) --- */
+/* --- 顶部横幅 --- */
 .native-banner {
   background: linear-gradient(135deg, #0066ff 0%, #0052cc 100%);
-  border-radius: var(--radius-lg); padding: 35px; color: white;
-  margin-bottom: 25px; box-shadow: 0 10px 30px rgba(0, 102, 255, 0.2);
+  border-radius: var(--radius-card); padding: 32px; color: white;
+  margin-bottom: 20px; box-shadow: 0 8px 24px rgba(0, 102, 255, 0.2);
 }
+.native-banner h1 { font-size: 26px; font-weight: 700; margin-bottom: 8px; }
+.native-banner p { opacity: 0.9; font-size: 14px; }
 
-.native-banner h1 { font-size: 30px; font-weight: 800; margin-bottom: 10px; }
-.native-banner p { opacity: 0.9; font-size: 15px; }
-
-/* --- 5. Form Controls --- */
-.layui-input, .layui-select, .layui-textarea, 
-.layui-btn:not(.layui-btn-xs):not(.layui-btn-sm):not(.layui-btn-lg) {
+/* --- 表单控件 --- */
+.layui-input, .layui-select, .layui-textarea {
   height: var(--ctrl-height) !important;
   line-height: var(--ctrl-height) !important;
-  border-radius: var(--radius-md) !important;
+  border-radius: var(--radius-input) !important;
   font-size: 14px;
+  border: 1px solid #d9d9d9 !important;
+  background-color: #fff !important;
 }
 
-.layui-form-item { margin-bottom: 20px; clear: both; min-height: var(--ctrl-height); }
-.layui-form-label {
-  height: var(--ctrl-height) !important;
-  line-height: calc(var(--ctrl-height) - 10px) !important;
-  padding: 5px 15px !important;
-}
-
-.layui-btn { font-weight: 500; padding: 0 18px; border: none; }
-.layui-btn-primary { border: 1px solid #e1e1e1 !important; color: #555; }
-.layui-btn-normal { background-color: var(--primary-blue) !important; }
-
-.layui-input { border: 1px solid #e1e1e1 !important; background-color: #fafafa !important; }
 .layui-input:focus {
   border-color: var(--primary-blue) !important;
-  background-color: #fff !important; box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.1);
+  background-color: #fff !important;
+  box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.1);
 }
 
-/* --- 6. Table & Scrollbar --- */
-.layui-table-view { border-radius: var(--radius-lg) !important; border: none !important; background-color: white; }
+.layui-form-item { margin-bottom: 18px; }
+.layui-form-label {
+  height: var(--ctrl-height) !important;
+  line-height: var(--ctrl-height) !important;
+  padding: 0 15px !important;
+  font-size: 14px; color: var(--text-main);
+}
+
+/* --- 按钮 --- */
+.layui-btn {
+  height: var(--ctrl-height) !important;
+  line-height: var(--ctrl-height) !important;
+  border-radius: var(--radius-btn) !important;
+  font-size: 14px; font-weight: 500; padding: 0 16px !important; border: none;
+}
+.layui-btn-normal { background-color: var(--primary-blue) !important; }
+.layui-btn-normal:hover { background-color: var(--primary-hover) !important; }
+.layui-btn-normal:active { background-color: var(--primary-active) !important; }
+.layui-btn-primary { border: 1px solid #d9d9d9 !important; color: #333; background-color: #fff !important; }
+.layui-btn-primary:hover { border-color: var(--primary-blue) !important; color: var(--primary-blue) !important; }
+
+/* --- 表格 --- */
+.layui-table-view { border-radius: var(--radius-card) !important; border: none !important; background-color: white; }
 .layui-table-header { background-color: #fafafa; }
-.layui-table-cell { height: 48px; line-height: 48px; }
+.layui-table-cell { height: 46px; line-height: 46px; font-size: 14px; }
 .layui-table-cell .layui-form-checkbox { display: none !important; }
 
-/* Scrollbar styling for native feel */
+/* --- 滚动条 --- */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 10px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.2); }
 
-/* Icons */
+/* --- 图标字体 --- */
 @font-face {
   font-family: 'layui-icon';
   src: url('font/iconfont.woff2') format('woff2'),
@@ -175,7 +174,7 @@ body {
        url('font/iconfont.ttf') format('truetype');
 }
 
-/* --- 7. Service Control Icons --- */
+/* --- 服务重启按钮 --- */
 .btn-service-restart {
   width: 24px; height: 24px; line-height: 24px; text-align: center;
   border-radius: 50%; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -185,7 +184,5 @@ body {
   background-color: rgba(0, 102, 255, 0.1);
   transform: rotate(180deg) scale(1.1);
 }
-.btn-service-restart:active {
-  transform: scale(0.95);
-}
+.btn-service-restart:active { transform: scale(0.95); }
 .btn-service-restart i { font-size: 16px !important; }
