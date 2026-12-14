@@ -1,5 +1,5 @@
 appname = webstack
-version = 1.4.17
+version = 1.4.18
 display_name = 飞牛建站
 desc = 飞牛原生建站中心：内置 Nginx/Apache 双引擎、PHP 8.2/8.3/8.4、MariaDB 与 phpMyAdmin，支持 ACME 泛域名证书、域名/端口建站，内置 WordPress、Typecho、ThinkPHP、Discuz 等常见 CMS 伪静态模板一键套用，全程图形化管理。
 platform = all
@@ -13,4 +13,4 @@ checkport = true
 ctl_stop = true
 desktop_uidir = ui
 desktop_applaunchname = webstack.main
-changelog = 1.4.17 优化应用介绍文案，补充伪静态模板说明。
+changelog = 1.4.18 UI 对齐飞牛 Semi Design 主色与背景。

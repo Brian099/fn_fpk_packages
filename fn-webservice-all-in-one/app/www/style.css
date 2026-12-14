@@ -4,8 +4,8 @@
 */
 
 :root {
-  --primary-blue: #3478f6;
-  --bg-color: #f6f6f8;
+  --primary-blue: #0066ff;
+  --bg-color: #f2f3f4;
   --sidebar-bg: #fdfdfd;
   --sidebar-active: #e4e6e9;
   --card-bg: #ffffff;
@@ -13,7 +13,7 @@
   --radius-lg: 16px;
   --radius-md: 12px;
   --radius-sm: 6px;
-  --text-main: #333333;
+  --text-main: #202327;
   --text-secondary: #86868b;
   --ctrl-height: 38px;
 }
@@ -122,9 +122,9 @@ body {
 
 /* --- 4. Special Components (Banner) --- */
 .native-banner {
-  background: linear-gradient(135deg, #3478f6 0%, #1e5fc9 100%);
+  background: linear-gradient(135deg, #0066ff 0%, #0052cc 100%);
   border-radius: var(--radius-lg); padding: 35px; color: white;
-  margin-bottom: 25px; box-shadow: 0 10px 30px rgba(52, 120, 246, 0.2);
+  margin-bottom: 25px; box-shadow: 0 10px 30px rgba(0, 102, 255, 0.2);
 }
 
 .native-banner h1 { font-size: 30px; font-weight: 800; margin-bottom: 10px; }
@@ -153,7 +153,7 @@ body {
 .layui-input { border: 1px solid #e1e1e1 !important; background-color: #fafafa !important; }
 .layui-input:focus {
   border-color: var(--primary-blue) !important;
-  background-color: #fff !important; box-shadow: 0 0 0 3px rgba(52, 120, 246, 0.1);
+  background-color: #fff !important; box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.1);
 }
 
 /* --- 6. Table & Scrollbar --- */
@@ -182,7 +182,7 @@ body {
   display: inline-block; cursor: pointer;
 }
 .btn-service-restart:hover {
-  background-color: rgba(52, 120, 246, 0.1);
+  background-color: rgba(0, 102, 255, 0.1);
   transform: rotate(180deg) scale(1.1);
 }
 .btn-service-restart:active {
