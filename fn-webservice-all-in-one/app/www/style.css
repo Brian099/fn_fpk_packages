@@ -29,28 +29,17 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.layui-layout-admin .layui-header {
-  height: 48px; line-height: 48px;
-  background-color: var(--sidebar-bg) !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-  padding: 0 20px;
-}
-
-.fn-header-title {
-  display: flex; align-items: center; gap: 8px;
-  font-size: 15px; font-weight: 600; color: var(--text-main);
-}
-.fn-header-title i { font-size: 18px; color: var(--primary-blue); }
+.layui-layout-admin .layui-header { display: none !important; }
 
 .layui-layout-admin .layui-side {
   background-color: var(--sidebar-bg) !important;
-  top: 48px !important; width: 220px;
+  top: 0 !important; width: 220px;
   border-right: none;
 }
 
 .layui-layout-admin .layui-body {
   background-color: var(--bg-color);
-  top: 48px !important; left: 220px; bottom: 0;
+  top: 0 !important; left: 220px; bottom: 0;
 }
 
 .layui-body > div {
@@ -101,7 +90,7 @@ body {
 .layui-card {
   border-radius: var(--radius-card) !important;
   border: none !important;
-  box-shadow: var(--card-shadow) !important;
+  box-shadow: none !important;
   margin-bottom: 16px;
   background-color: var(--card-bg);
 }
@@ -126,14 +115,16 @@ body {
 .status-row .layui-card { flex: 1; display: flex !important; flex-direction: column; margin-bottom: 0 !important; }
 .status-row .layui-card-body { flex: 1; display: flex; flex-direction: column; }
 
-/* --- 顶部横幅 --- */
+/* --- 顶部信息卡（对齐系统设置浅蓝卡片）--- */
 .native-banner {
-  background: linear-gradient(135deg, #0066ff 0%, #0052cc 100%);
-  border-radius: var(--radius-card); padding: 32px; color: white;
-  margin-bottom: 20px; box-shadow: 0 8px 24px rgba(0, 102, 255, 0.2);
+  background: #dcebff;
+  border-radius: var(--radius-card); padding: 20px 24px; color: var(--text-main);
+  margin-bottom: 16px;
 }
-.native-banner h1 { font-size: 26px; font-weight: 700; margin-bottom: 8px; }
-.native-banner p { opacity: 0.9; font-size: 14px; }
+.native-banner h1 { font-size: 16px; font-weight: 600; margin: 0 0 4px; color: var(--text-main); }
+.native-banner p { font-size: 13px; color: #4b4b4b; margin: 0; }
+
+.card-highlight { background: #dcebff !important; }
 
 /* --- 表单控件 --- */
 .layui-input, .layui-select, .layui-textarea {
