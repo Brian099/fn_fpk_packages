@@ -272,9 +272,7 @@ async function fetchSystemStatus() {
         const res = await fetch(API.systemStatus);
         if (!res.ok) return;
         const data = await res.json();
-        state.system = data;
-
-        // 更新状态灯
+        state.system = data;        // 更新状态灯
         const ffmpegChip = document.getElementById('chip-ffmpeg');
         if (data.has_ffmpeg) ffmpegChip.classList.add('active');
 
@@ -318,6 +316,44 @@ async function fetchSystemStatus() {
         }
     } catch (e) {
         console.error('获取系统状态失败:', e);
+    }
+}
+
+// 打开飞牛目录选择器并授权音乐目录（授权后 ACL 即时生效，无需重启应用）
+async function authorizeMusicDir() {
+    if (!window.TrimApp) {
+        showToast('飞牛 SDK 未加载，无法打开目录选择器', 'error');
+        return;
+    }
+    try {
+        const sdk = new window.TrimApp({ appName: 'music-toolkit' });
+
+        // 独立浏览器页面无宿主桥接能力，走路由授权
+        if (sdk.isStandaloneWeb) {
+            await sdk.openAppAuth('pickSharedFile', {
+                appName: 'music-toolkit',
+                sidebarGroup: ['myFiles', 'otherShare', 'favorites'],
+                redirectUri: window.location.pathname,
+                state: 'music-toolkit-auth',
+            }, { target: '_self' });
+            return;
+        }
+
+        const result = await sdk.pickSharedFile({
+            title: '选择音乐目录并授权',
+            okText: '确认授权',
+            sidebarGroup: ['myFiles', 'otherShare', 'favorites'],
+        });
+
+        if (result && result.code === 0 && result.data && result.data.length) {
+            showToast(`已授权 ${result.data.length} 个目录，正在刷新…`, 'success');
+            await fetchSystemStatus();
+        } else {
+            showToast('未选择目录或授权已取消', 'warn');
+        }
+    } catch (e) {
+        console.error('授权音乐目录失败:', e);
+        showToast('授权失败：' + (e && e.message ? e.message : e), 'error');
     }
 }
 
@@ -2938,6 +2974,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     initFeiNiuManager();
     initFeiNiuImportModal();
     initAuthManager();
+
+    // 授权目录按钮
+    const authorizeBtn = document.getElementById('btn-authorize-dir');
+    if (authorizeBtn) {
+        authorizeBtn.addEventListener('click', authorizeMusicDir);
+    }
 
     const auth = await checkAuthStatus();
 

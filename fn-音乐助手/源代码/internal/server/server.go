@@ -28,6 +28,7 @@ import (
 	"music-toolkit/internal/fileop"
 	"music-toolkit/internal/lossless"
 	"music-toolkit/internal/playlist"
+	"music-toolkit/internal/trimapi"
 )
 
 // LocalSession 本地管理员会话
@@ -66,6 +67,11 @@ type Server struct {
 	feiniuClient *feiniu.Client
 	fnImporter   *feiniu.Importer
 	frontendFS   http.FileSystem
+	trimClient   *trimapi.Client
+
+	// 实时授权目录缓存（通过飞牛开放 API 查询，授权后无需重启即可刷新）
+	dirsMu         sync.RWMutex
+	authorizedDirs []string
 
 	sessionsMu sync.RWMutex
 	sessions   map[string]*LocalSession
@@ -95,6 +101,7 @@ func NewServer(cfg *config.Config, db *database.DB, frontendFS http.FileSystem) 
 		feiniuClient: fnClient,
 		fnImporter:   fnImporter,
 		frontendFS:   frontendFS,
+		trimClient:   trimapi.NewClient(""),
 		sessions:     make(map[string]*LocalSession),
 		formatProg:   TaskProgress{Status: "idle"},
 		dedupProg:    TaskProgress{Status: "idle"},
@@ -115,6 +122,7 @@ func (s *Server) Handler() http.Handler {
 	// 系统硬件与环境状态 (需本地管理员登录)
 	mux.HandleFunc("GET /api/system/status", s.requireSystemUnlock(s.handleSystemStatus))
 	mux.HandleFunc("GET /api/system/dir-stats", s.requireSystemUnlock(s.handleDirStats))
+	mux.HandleFunc("GET /api/system/authorized-dirs", s.requireSystemUnlock(s.handleAuthorizedDirs))
 
 	// 飞牛音乐凭据连接与状态 (需本地管理员登录，飞牛仅作为音乐服务凭据)
 	mux.HandleFunc("POST /api/feiniu/connect", s.requireSystemUnlock(s.handleFeiNiuConnect))
@@ -222,8 +230,8 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 func (s *Server) resolveTargetDirs(inputDir string) []string {
 	inputDir = strings.TrimSpace(inputDir)
 	if inputDir == "" || inputDir == "__ALL__" {
-		if len(s.cfg.MusicDirs) > 0 {
-			return s.cfg.MusicDirs
+		if dirs := s.currentDirs(); len(dirs) > 0 {
+			return dirs
 		}
 		return []string{s.cfg.MusicDir}
 	}
@@ -232,6 +240,35 @@ func (s *Server) resolveTargetDirs(inputDir string) []string {
 		return parsed
 	}
 	return []string{inputDir}
+}
+
+// currentDirs 返回当前有效音乐目录：优先实时授权目录，回退到启动时环境变量配置。
+func (s *Server) currentDirs() []string {
+	s.dirsMu.RLock()
+	defer s.dirsMu.RUnlock()
+	if len(s.authorizedDirs) > 0 {
+		out := make([]string, len(s.authorizedDirs))
+		copy(out, s.authorizedDirs)
+		return out
+	}
+	return s.cfg.MusicDirs
+}
+
+// refreshAuthorizedDirs 通过飞牛开放 API 实时查询应用共享授权目录并更新缓存。
+// 授权在系统 ACL 层即时生效，这里只负责同步“授权目录列表”，失败时保留旧值。
+func (s *Server) refreshAuthorizedDirs() []string {
+	if s.trimClient == nil {
+		return s.currentDirs()
+	}
+	paths, err := s.trimClient.GetSharedAccessibleFolders()
+	if err != nil {
+		// 查询失败（如未接入/无 token/scope 未生效）时回退旧缓存或环境变量
+		return s.currentDirs()
+	}
+	s.dirsMu.Lock()
+	s.authorizedDirs = paths
+	s.dirsMu.Unlock()
+	return paths
 }
 
 func collectAudioFiles(targetDirs []string, outputDir string) []string {
@@ -353,18 +390,29 @@ func (s *Server) handleDirStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, stats)
 }
 
+// handleAuthorizedDirs 实时查询飞牛应用共享授权目录（授权后无需重启即可刷新）。
+func (s *Server) handleAuthorizedDirs(w http.ResponseWriter, r *http.Request) {
+	paths := s.refreshAuthorizedDirs()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"paths": paths,
+	})
+}
+
 func (s *Server) handleSystemStatus(w http.ResponseWriter, r *http.Request) {
+	// 每次读取状态前同步最新授权目录（ACL 即时生效，目录列表也实时刷新）
+	dirs := s.refreshAuthorizedDirs()
+
 	_, ffmpegErr := exec.LookPath(s.cfg.FFmpegPath)
 	chromaOk := deduplicator.IsChromaprintAvailable(s.cfg.FFmpegPath)
-	
+
 	// 分别统计每个已发现的目录
 	var dirStatsList []DirStats
-	for _, d := range s.cfg.MusicDirs {
+	for _, d := range dirs {
 		st := scanSingleDirStats(d, s.cfg.OutputDir)
 		dirStatsList = append(dirStatsList, st)
 	}
 
-	totalStats := scanMultiDirStats(s.cfg.MusicDirs, s.cfg.OutputDir)
+	totalStats := scanMultiDirStats(dirs, s.cfg.OutputDir)
 
 	s.mu.Lock()
 	fmtProg := s.formatProg
@@ -372,8 +420,13 @@ func (s *Server) handleSystemStatus(w http.ResponseWriter, r *http.Request) {
 	lossProg := s.losslessProg
 	s.mu.Unlock()
 
+	mainDir := s.cfg.MusicDir
+	if len(dirs) > 0 {
+		mainDir = dirs[0]
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
-		"music_dir":         s.cfg.MusicDir,
+		"music_dir":         mainDir,
 		"music_dirs":        dirStatsList,
 		"music_dir_exists":  totalStats.Exists,
 		"total_music_stats": totalStats,

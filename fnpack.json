@@ -578,35 +578,6 @@
         "./imageadmin/Preview/资源管理.png"
       ]
     },
-    "fnosnassign": {
-      "display_name": "飞牛club签到",
-      "desc": "<p>飞牛club签到是一款专门为飞牛私有云（FNOS）用户打造的飞牛社区（club.fnnas.com）自动打卡签到工具。</p><ul><li>支持网页Cookie和账号密码快速配置</li><li>支持一键手动测试打卡</li><li>支持每日定时自动签到（Cron任务）</li><li>提供完整的签到日志记录与运行控制</li></ul>",
-      "platform": [
-        "all"
-      ],
-      "categories": [
-        "生活服务",
-        "系统工具"
-      ],
-      "readme_url": "fnosnassign/README.md",
-      "bug_report_url": "https://github.com/Brian099/fn_fpk_packages/issues",
-      "maintainer": "laok",
-      "maintainer_url": "https://github.com/kuai410022283",
-      "distributor_url": "https://github.com/Brian099/fn-fnosnassign",
-      "run_as": "package",
-      "install_type": "",
-      "is_docker": false,
-      "releases": {
-        "1.0.0": {
-          "packages": {
-            "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.08.05-1037/fnosnassign_v1.0.0.fpk",
-              "size": 12073396
-            }
-          }
-        }
-      }
-    },
     "mediaplayer": {
       "display_name": "MediaPlayer",
       "desc": "<b>MediaPlayer</b> 智能电视流媒体中心，可将海量、杂乱的 M3U 直播源和 EPG 电子节目单，转化为如同有线电视般顺滑、有组织的观影体验。通过引入服务端鉴权与代理机制，帮助降低直播源被盗链、被抓包的风险。<br/><br/><b>⚡ 功能亮点</b><br/>📝 <b>安全防御（防盗链）</b><br/>🏷️ <b>多端设备管控 </b><br/>🔄 <b>大屏沉浸式体验</b><br/>📌 <b>订阅托管与频道整理</b><br/>📥 <b>客户端下载：</b><br/> 1、<b><a href=\"https://mediaplayer.laokhome.cn\" >客户端下载MediaPlayer</a> </b><br/><img width=\"100%\" height=\"auto\" src=\"https://cdn.gh-proxy.org/https://raw.githubusercontent.com/kuai410022283/mediaplayer/main/images/player02.png\" alt=\"MediaPlayer\" style=\"margin-top:0.3em\"><img width=\"100%\" height=\"auto\" src=\"https://cdn.gh-proxy.org/https://raw.githubusercontent.com/kuai410022283/mediaplayer/main/images/home01.png\" alt=\"MediaPlayer\" style=\"margin-top:0.3em\">",
@@ -708,88 +679,6 @@
       "icon_url": "./anniversary-reminder/ICON.PNG",
       "distributor": "Giraff",
       "distributor_url": "https://giraff.fun"
-    },
-    "webstack": {
-      "display_name": "飞牛建站",
-      "desc": "飞牛原生建站中心：内置 Nginx/Apache 双引擎、PHP 8.2/8.3/8.4、MariaDB 与 phpMyAdmin，支持 ACME 泛域名证书、域名/端口建站，内置 WordPress、Typecho、ThinkPHP、Discuz 等常见 CMS 伪静态模板一键套用，全程图形化管理。",
-      "platform": [
-        "all"
-      ],
-      "categories": [
-        "系统工具"
-      ],
-      "icon_url": "./webstack/ICON.PNG",
-      "readme_url": "webstack/README.md",
-      "bug_report_url": "https://github.com/Brian099/fn_fpk_packages/issues",
-      "maintainer": "Giraff",
-      "maintainer_url": "https://giraff.fun",
-      "distributor": "Giraff",
-      "distributor_url": "https://giraff.fun",
-      "run_as": "package",
-      "install_type": "",
-      "is_docker": false,
-      "releases": {
-        "1.4.17": {
-          "updated_at": "2026-12-14T07:54:14+08:00",
-          "packages": {
-            "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-0753/webstack_v1.4.17.fpk",
-              "size": 236155106,
-              "sha256": "96de51d079eef7776f9acbb173ed278695059ec3ebab1477d1e6e9f1f11f5e3b"
-            }
-          }
-        },
-        "1.4.18": {
-          "updated_at": "2026-12-14T10:16:51+08:00",
-          "packages": {
-            "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1016/webstack_v1.4.18.fpk",
-              "size": 236145900,
-              "sha256": "4822f2f27cc75dda52637914c73853336b7824fcbab243778bb88fa7eb73c29a"
-            }
-          }
-        },
-        "1.4.19": {
-          "updated_at": "2026-12-14T10:27:45+08:00",
-          "packages": {
-            "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1026/webstack_v1.4.19.fpk",
-              "size": 236157400,
-              "sha256": "9173ebb4354492453ac34ddb85ba8e3b4a9bf551b8e61b33aa57a3997d506bac"
-            }
-          }
-        },
-        "1.4.20": {
-          "updated_at": "2026-12-14T10:41:05+08:00",
-          "packages": {
-            "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1039/webstack_v1.4.20.fpk",
-              "size": 236135864,
-              "sha256": "9c3fb017120432f20e39115a9f931ec10b2f593300ea1a5b9877ad5fe207ed7c"
-            }
-          }
-        },
-        "1.4.21": {
-          "updated_at": "2026-12-14T11:07:41+08:00",
-          "packages": {
-            "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1106/webstack_v1.4.21.fpk",
-              "size": 236169020,
-              "sha256": "9f5aa9c86ed4bea9d24833658cd270ec73abac1eba644985f209951bbc68e058"
-            }
-          }
-        },
-        "1.4.22": {
-          "updated_at": "2026-12-14T11:19:14+08:00",
-          "packages": {
-            "all": {
-              "download_url": "https://github.com/Brian099/fn_fpk_packages/releases/download/2026.12.14-1118/webstack_v1.4.22.fpk",
-              "size": 236173133,
-              "sha256": "7bb120614063e4ad1046869b7723bd78fdecbe2eea8cd1f386634c3dd7fe0269"
-            }
-          }
-        }
-      }
     }
   }
 }

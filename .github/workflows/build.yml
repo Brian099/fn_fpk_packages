@@ -28,6 +28,19 @@ jobs:
           git config --global user.name "github-actions[bot]"
           sudo timedatectl set-timezone "Asia/Shanghai"
 
+      - name: Setup Go (music-toolkit)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: fn-音乐助手/源代码/go.mod
+          cache: false
+
+      - name: Build music-toolkit binary
+        run: |
+          # fn-音乐助手 的主程序二进制不入库（.gitignore），打包前由 Go 源码编译
+          cd "fn-音乐助手/源代码"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o music-toolkit-linux-amd64 .
+          cp music-toolkit-linux-amd64 "../飞牛应用/app/music-toolkit-linux-amd64"
+
       - name: Build
         run: |
           REPO="${{ github.repository }}"
@@ -41,21 +54,47 @@ jobs:
           echo "${{ secrets.DEVELOPER_CRT }}" > developer.crt
           echo "${{ secrets.DEVELOPER_KEY }}" > developer.key
 
+          manifest_value() {
+            # 从 manifest 读取指定 key 的值（去空白与引号）
+            local manifest="$1" key="$2"
+            grep -E "^[[:space:]]*${key}[[:space:]]*=" "$manifest" | head -1 | \
+              sed -E 's/^[^=]+=[[:space:]]*//; s/^[[:space:]]+//; s/[[:space:]]+$//; s/^"{1,3}//; s/"{1,3}$//'
+          }
+
+          # 发现应用源目录：fn-*/manifest，或 fn-*/<子目录>/manifest（如 fn-音乐助手/飞牛应用）
+          find_app_dirs() {
+            for D in fn-*; do
+              [ -d "$D" ] || continue
+              if [ -f "$D/manifest" ]; then
+                echo "$D"
+                continue
+              fi
+              for SUB in "$D"/*; do
+                if [ -d "$SUB" ] && [ -f "$SUB/manifest" ]; then
+                  echo "$SUB"
+                  break
+                fi
+              done
+            done
+          }
+
           echo "| 图标 | 应用名称 | 版本 | 平台 | 大小 | 描述 |" > apps-list.md
           echo "| :---: | :--- | :--- | :--- | :--- | :--- |" >> apps-list.md
 
-          for APP in fn-*; do
+          while IFS= read -r APP; do
+            APPBASE="${APP%%/*}"
+            [ -f "${APPBASE}/norelease" ] && continue
             [ -f "${APP}/norelease" ] && continue
             [ -f "${APP}/manifest" ] || continue
             echo "Building ${APP} ..."
 
-            # ./fnpack create ${APP} --without-ui true  # 如果不需要 UI, 可以启用此行
-            ./fnpack build --directory ${APP} --key developer.key --cert developer.crt
+            APPNAME=$(manifest_value "$APP/manifest" appname)
+            VERSION=$(manifest_value "$APP/manifest" version)
+            DESC=$(manifest_value "$APP/manifest" desc)
+            NAME=$(manifest_value "$APP/manifest" display_name)
+            PLATFORM=$(manifest_value "$APP/manifest" platform)
+            [ -z "$PLATFORM" ] && PLATFORM="x86"
 
-            APPNAME=$(grep -E '^appname[[:space:]]*=' "$APP/manifest" | sed -E 's/^[^=]+=[[:space:]]*//; s/^[[:space:]]+//; s/[[:space:]]+$//; s/^"{1,3}//; s/"{1,3}$//')
-            VERSION=$(grep -E '^version[[:space:]]*=' "$APP/manifest" | sed -E 's/^[^=]+=[[:space:]]*//; s/^[[:space:]]+//; s/[[:space:]]+$//; s/^"{1,3}//; s/"{1,3}$//')
-            DESC=$(grep -E '^desc[[:space:]]*=' "$APP/manifest" | sed -E 's/^[^=]+=[[:space:]]*//; s/^[[:space:]]+//; s/[[:space:]]+$//; s/^"{1,3}//; s/"{1,3}$//')
-            NAME=$(grep -E '^display_name[[:space:]]*=' "$APP/manifest" | sed -E 's/^[^=]+=[[:space:]]*//; s/^[[:space:]]+//; s/[[:space:]]+$//; s/^"{1,3}//; s/"{1,3}$//')
             # Override with zh-CN i18n values if available, fallback to en-US
             I18N_FILE=""
             [ -f "$APP/i18n/zh-CN" ] && I18N_FILE="$APP/i18n/zh-CN"
@@ -66,25 +105,61 @@ jobs:
                 I18N_DESC=$(grep -E '^desc[[:space:]]*=' "$I18N_FILE" 2>/dev/null | sed -E 's/^[^=]+=[[:space:]]*//; s/^[[:space:]]+//; s/[[:space:]]+$//; s/^"{1,3}//; s/"{1,3}$//')
                 [ -n "$I18N_DESC" ] && DESC="$I18N_DESC"
             fi
-            PLATFORM=$(grep -E '^platform[[:space:]]*=' "$APP/manifest" | sed -E 's/^[^=]+=[[:space:]]*//; s/^[[:space:]]+//; s/[[:space:]]+$//; s/^"{1,3}//; s/"{1,3}$//')
-            [ -z "$PLATFORM" ] && PLATFORM="x86"
-
-            mv -f "${APPNAME}.fpk" "${APPNAME}_v${VERSION}.fpk"
 
             ICON_URL="https://github.com/${{ github.repository }}/raw/main/${APP}/ICON.PNG"
-            SIZE=$(stat -c%s "${APPNAME}_v${VERSION}.fpk" 2>/dev/null | awk '{printf "%.2f MB",$1/1024/1024}')
-
             README_DESC=$(echo "$DESC" | sed -E 's/<img[^>]*>//g; s/"//g')
-            echo "| <img src=\"${ICON_URL}\" width=\"48\" height=\"48\"> | ${APPNAME} | v${VERSION} | ${PLATFORM} | ${SIZE} | ${README_DESC} |" >> apps-list.md
 
-            # Update fnpack.json according to Schema Version 2
-            python3 .github/scripts/update_fnpack.py \
-              --fnpack fnpack.json \
-              --repo "${REPO}" \
-              --tag "${TAG}" \
-              --fpk "${APPNAME}_v${VERSION}.fpk" \
-              --source-dir "${APP}"
-          done
+            # 多架构应用：app/bin 下有多个架构目录时，按架构分别打包
+            ARCH_DIRS=""
+            [ -d "$APP/app/bin" ] && ARCH_DIRS=$(find "$APP/app/bin" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | tr '\n' ' ')
+            ARCH_COUNT=$(echo $ARCH_DIRS | wc -w)
+
+            if [ "$ARCH_COUNT" -gt 1 ]; then
+              echo "  -> 多架构应用，按架构分别打包: ${ARCH_DIRS}"
+              for A in $ARCH_DIRS; do
+                case "$A" in
+                  x86_64|x86|amd64) PLAT="x86" ;;
+                  aarch64|arm64|arm) PLAT="arm" ;;
+                  *) PLAT="$A" ;;
+                esac
+                SAFE=$(echo "$APP" | tr '/' '_')
+                TMPAPP=".buildtmp-split/${SAFE}-${PLAT}"
+                rm -rf "$TMPAPP"
+                mkdir -p "$(dirname "$TMPAPP")"
+                cp -a "$APP" "$TMPAPP"
+                for B in $ARCH_DIRS; do
+                  [ "$B" = "$A" ] || rm -rf "$TMPAPP/app/bin/$B"
+                done
+                sed -i -E "s|^[[:space:]]*platform[[:space:]]*=.*|platform = ${PLAT}|" "$TMPAPP/manifest"
+                ./fnpack build --directory "$TMPAPP" --key developer.key --cert developer.crt
+                mv -f "${APPNAME}.fpk" "${APPNAME}_v${VERSION}_${PLAT}.fpk"
+                rm -rf "$TMPAPP"
+                SIZE=$(stat -c%s "${APPNAME}_v${VERSION}_${PLAT}.fpk" 2>/dev/null | awk '{printf "%.2f MB",$1/1024/1024}')
+                echo "| <img src=\"${ICON_URL}\" width=\"48\" height=\"48\"> | ${APPNAME} | v${VERSION} | ${PLAT} | ${SIZE} | ${README_DESC} |" >> apps-list.md
+                python3 .github/scripts/update_fnpack.py \
+                  --fnpack fnpack.json \
+                  --repo "${REPO}" \
+                  --tag "${TAG}" \
+                  --fpk "${APPNAME}_v${VERSION}_${PLAT}.fpk" \
+                  --source-dir "${APP}" \
+                  --platform "${PLAT}"
+              done
+            else
+              ./fnpack build --directory "$APP" --key developer.key --cert developer.crt
+              mv -f "${APPNAME}.fpk" "${APPNAME}_v${VERSION}.fpk"
+              SIZE=$(stat -c%s "${APPNAME}_v${VERSION}.fpk" 2>/dev/null | awk '{printf "%.2f MB",$1/1024/1024}')
+              echo "| <img src=\"${ICON_URL}\" width=\"48\" height=\"48\"> | ${APPNAME} | v${VERSION} | ${PLATFORM} | ${SIZE} | ${README_DESC} |" >> apps-list.md
+              python3 .github/scripts/update_fnpack.py \
+                --fnpack fnpack.json \
+                --repo "${REPO}" \
+                --tag "${TAG}" \
+                --fpk "${APPNAME}_v${VERSION}.fpk" \
+                --source-dir "${APP}"
+            fi
+          done < <(find_app_dirs)
+
+          # 清理源中已不存在的应用条目（改名/下架遗留）
+          python3 .github/scripts/update_fnpack.py --fnpack fnpack.json --prune --search-base .
 
           echo "" >> apps-list.md
           echo "![](https://img.shields.io/github/downloads/${REPO}/${TAG}/total)" >> apps-list.md
@@ -132,19 +207,46 @@ jobs:
           git clone "https://${{ secrets.RELEASE }}@github.com/Brian099/FnDepot.git" fndepot-repo
           cd fndepot-repo
 
+          # 按 appname 查找应用源目录（兼容 manifest 在 fn-*/<子目录>/manifest 的情况）
+          find_source_dir() {
+            local target="$1"
+            for DIR in ../fn-*; do
+              [ -d "$DIR" ] || continue
+              local SRC="$DIR"
+              local MAN="$DIR/manifest"
+              if [ ! -f "$MAN" ]; then
+                MAN=""
+                for SUB in "$DIR"/*; do
+                  if [ -d "$SUB" ] && [ -f "$SUB/manifest" ]; then
+                    MAN="$SUB/manifest"
+                    SRC="$SUB"
+                    break
+                  fi
+                done
+              fi
+              [ -n "$MAN" ] || continue
+              if awk -F= -v key="$target" '
+                   /^[[:space:]]*appname[[:space:]]*=/ {
+                     v=$2; gsub(/^[[:space:]]+|[[:space:]]+$/,"",v); gsub(/"/,"",v);
+                     if (v == key) found=1
+                   }
+                   END { exit(found ? 0 : 1) }' "$MAN" 2>/dev/null; then
+                echo "$SRC"
+                return
+              fi
+            done
+            echo ""
+          }
+
           # 处理每个 fpk 文件
           for FPK_FILE in ../*.fpk; do
             if [ -f "$FPK_FILE" ]; then
-              # 从文件名提取应用名称和版本号
-              # 支持两种格式：webops_v1.0.0.fpk 和 webops-v1.0.0.fpk
+              # 从文件名提取应用名称和版本号（支持带架构后缀，如 App_v1.2.3_x86.fpk）
               BASENAME=$(basename "$FPK_FILE" .fpk)
               APPNAME="$BASENAME"
               VERSION=""
 
-              if [[ "$BASENAME" =~ ^(.+)_v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-                APPNAME="${BASH_REMATCH[1]}"
-                VERSION="${BASH_REMATCH[2]}"
-              elif [[ "$BASENAME" =~ ^(.+)-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+              if [[ "$BASENAME" =~ ^(.+)[_-]v?([0-9]+\.[0-9]+\.[0-9]+)(_(x86|arm|loongarch|riscv|all))?$ ]]; then
                 APPNAME="${BASH_REMATCH[1]}"
                 VERSION="${BASH_REMATCH[2]}"
               fi
@@ -155,14 +257,9 @@ jobs:
               mkdir -p "$APPNAME"
 
                   # 寻找源目录以获取更多信息
-                  SOURCE_DIR="../fn-$APPNAME"
-                  if [ ! -d "$SOURCE_DIR" ]; then
-                    for DIR in ../fn-*; do
-                      if [ -f "$DIR/manifest" ] && grep -q "^appname.*=.*$APPNAME" "$DIR/manifest"; then
-                        SOURCE_DIR="$DIR"
-                        break
-                      fi
-                    done
+                  SOURCE_DIR=$(find_source_dir "$APPNAME")
+                  if [ -z "$SOURCE_DIR" ] || [ ! -d "$SOURCE_DIR" ]; then
+                    SOURCE_DIR="../fn-$APPNAME"
                   fi
 
                   # 同步图标
@@ -193,6 +290,9 @@ jobs:
                     --source-dir "$SOURCE_DIR"
             fi
           done
+
+          # 清理目标仓库中源已不存在的应用条目（与主仓库 fnpack.json 保持一致）
+          python3 ../.github/scripts/update_fnpack.py --fnpack fnpack.json --prune --search-base ..
 
           # 提交并推送到目标仓库
           git add .

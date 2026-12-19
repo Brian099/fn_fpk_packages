@@ -1,0 +1,14 @@
+[global]
+pid = ${TRIM_PKGVAR}/php-fpm.pid
+error_log = ${TRIM_PKGVAR}/php-fpm.log
+
+[www]
+user = ${TRIM_USERNAME}
+listen = ${TRIM_PKGVAR}/php-fpm.sock
+php_admin_value[session.save_path] = ${TRIM_PKGVAR}/sessions
+php_admin_value[upload_tmp_dir] = ${TRIM_PKGVAR}/tmp
+pm = dynamic
+pm.max_children = 10
+pm.start_servers = 2
+pm.min_spare_servers = 1
+pm.max_spare_servers = 4

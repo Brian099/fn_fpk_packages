@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web站擎</title>
+  <link rel="stylesheet" href="layui.css">
+  <link rel="stylesheet" href="style.css?v=1.4.77">
+</head>
+
+<body>
+  <div class="layui-layout layui-layout-admin">
+    <div class="layui-side">
+      <div class="layui-side-scroll">
+        <ul class="layui-nav layui-nav-tree" lay-filter="nav-menu">
+          <li class="layui-nav-item layui-this"><a href="javascript:;" data-id="system"><i
+                class="layui-icon layui-icon-home" style="margin-right: 10px;"></i> 概览</a></li>
+          <li class="layui-nav-item"><a href="javascript:;" data-id="sites"><i class="layui-icon layui-icon-website"
+                style="margin-right: 10px;"></i> 网站管理</a></li>
+          <li class="layui-nav-item"><a href="javascript:;" data-id="certs"><i class="layui-icon layui-icon-auz"
+                style="margin-right: 10px;"></i> 证书管理</a></li>
+          <li class="layui-nav-item"><a href="javascript:;" data-id="logs"><i class="layui-icon layui-icon-file"
+                style="margin-right: 10px;"></i> 运行日志</a></li>
+          <li class="layui-nav-item"><a href="javascript:;" data-id="php"><i class="layui-icon layui-icon-util"
+                style="margin-right: 10px;"></i> PHP 管理</a></li>
+          <li class="layui-nav-item"><a href="javascript:;" data-id="settings"><i class="layui-icon layui-icon-set"
+                style="margin-right: 10px;"></i> 系统设置</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="layui-body">
+
+      <!-- View: 概览 -->
+      <div id="view-system" class="layui-anim layui-anim-fadein" style="flex: 1;">
+        <div class="ov-grid">
+          <div class="ov-card ov-card-blue">
+            <div class="ov-label">应用名称</div>
+            <div class="ov-title">Web站擎</div>
+            <div class="ov-label" style="margin-top:16px;">简介</div>
+            <div class="ov-sub">一站式原生建站中心 · 网站 · 证书 · PHP · 数据库</div>
+          </div>
+          <div class="ov-card ov-card-blue">
+            <div class="ov-label">已安装网站总数</div>
+            <div id="site-count-hero" class="ov-num">0</div>
+          </div>
+
+          <div class="ov-card ov-card-full">
+            <div class="ov-head"><i class="layui-icon layui-icon-chart"></i> 资源占用</div>
+            <div id="resource-usage" class="ov-resource">载入中...</div>
+          </div>
+
+          <div class="ov-card">
+            <div class="ov-head"><i class="layui-icon layui-icon-engine"></i> Nginx 状态
+              <a href="javascript:;" class="btn-service-restart" data-type="nginx" title="重启 Nginx"><i
+                  class="layui-icon layui-icon-refresh-3"></i></a>
+            </div>
+            <div class="status-content" id="nginx-status">载入中...</div>
+          </div>
+          <div class="ov-card">
+            <div class="ov-head"><i class="layui-icon layui-icon-component"></i> Apache 状态
+              <a href="javascript:;" class="btn-service-restart" data-type="apache" title="重启 Apache"><i
+                  class="layui-icon layui-icon-refresh-3"></i></a>
+            </div>
+            <div class="status-content" id="apache-status">载入中...</div>
+          </div>
+          <div class="ov-card">
+            <div class="ov-head"><i class="layui-icon layui-icon-util"></i> PHP 引擎状态</div>
+            <div class="status-content" id="php-status"><i
+                class="layui-icon layui-icon-loading layui-anim layui-anim-rotate layui-anim-loop"></i> 检测中...</div>
+          </div>
+          <div class="ov-card">
+            <div class="ov-head"><i class="layui-icon layui-icon-table"></i> 数据库服务状态</div>
+            <div class="status-content" id="db-status">载入中...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- View: 网站管理 -->
+      <div id="view-sites" class="layui-anim layui-anim-fadein" style="display:none; flex: 1;">
+        <div class="page-toolbar">
+          <div class="toolbar-left">
+            <span class="toolbar-title">已部署网站</span>
+            <input type="text" id="search-sites" placeholder="搜索名称或域名..." class="layui-input toolbar-search">
+          </div>
+          <div class="toolbar-right">
+            <button class="layui-btn layui-btn-sm layui-btn-normal" id="btn-create-site">
+              <i class="layui-icon layui-icon-add-1"></i> 新建网站
+            </button>
+            <button class="layui-btn layui-btn-sm layui-btn-primary" id="btn-refresh">
+              <i class="layui-icon layui-icon-refresh"></i> 刷新
+            </button>
+          </div>
+        </div>
+        <table id="site-table" lay-filter="site-table"></table>
+      </div>
+
+      <!-- View: 证书管理 -->
+      <div id="view-certs" class="layui-anim layui-anim-fadein" style="display:none; flex: 1;">
+        <div class="page-toolbar">
+          <div class="toolbar-left">
+            <span class="toolbar-title">SSL 证书</span>
+          </div>
+          <div class="toolbar-right">
+            <button class="layui-btn layui-btn-sm layui-btn-normal" id="btn-apply-cert">
+              <i class="layui-icon layui-icon-addition"></i> 申请证书
+            </button>
+          </div>
+        </div>
+        <table id="cert-table" lay-filter="cert-table"></table>
+      </div>
+
+      <!-- View: 运行日志 -->
+      <div id="view-logs" class="layui-anim layui-anim-fadein" style="display:none; flex: 1;">
+        <div class="page-toolbar">
+          <div class="toolbar-left">
+            <span class="toolbar-title">运行日志</span>
+            <select id="select-log-file" class="log-select"></select>
+            <label class="log-auto"><input type="checkbox" id="chk-auto-refresh"> 自动刷新</label>
+          </div>
+          <div class="toolbar-right">
+            <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="btn-refresh-log"><i
+                class="layui-icon layui-icon-refresh"></i> 刷新</button>
+          </div>
+        </div>
+        <div class="log-table">
+          <div class="log-table-header">
+            <div class="log-cell log-col-msg">日志内容</div>
+          </div>
+          <div id="log-tbody"></div>
+        </div>
+        <div class="log-footer">
+          <span id="log-count" class="log-count">共 0 行</span>
+          <div id="log-pager"></div>
+        </div>
+      </div>
+
+      <!-- View: PHP 管理 -->
+      <div id="view-php" class="layui-anim layui-anim-fadein" style="display:none; flex: 1;">
+        <div class="php-tab-bar">
+          <div class="php-tab active" data-phpver="82">PHP 8.2</div>
+          <div class="php-tab" data-phpver="83">PHP 8.3</div>
+          <div class="php-tab" data-phpver="84">PHP 8.4</div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-head">
+            <span class="set-title">是否启用此版本的 PHP</span>
+            <form class="layui-form" lay-filter="form-php-enable" style="margin:0;">
+              <input type="checkbox" id="phpver-enable" lay-skin="switch" lay-text="启用|停用" lay-filter="phpver-enable">
+            </form>
+          </div>
+          <div class="set-hint">关闭后该版本 php-fpm 停止运行，使用该版本的站点将无法解析 PHP。</div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-head">
+            <span class="set-title">PHP 扩展管理</span>
+            <div class="set-head-actions">
+              <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="btn-recommend-ext">推荐插件</button>
+              <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="btn-toggle-all-ext">全选/反选</button>
+              <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" id="btn-save-php-ext">保存</button>
+            </div>
+          </div>
+          <div id="php-ext-grid" style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px;">载入中...</div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-head">
+            <span class="set-title">PHP 参数管理</span>
+            <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" id="btn-save-php-ini2">保存</button>
+          </div>
+          <form class="layui-form" lay-filter="form-php-ini2">
+            <div class="php-ini-grid">
+              <div class="php-ini-item"><label>memory_limit</label><input type="text" name="memory_limit"
+                  class="layui-input" placeholder="256M"></div>
+              <div class="php-ini-item"><label>upload_max_filesize</label><input type="text"
+                  name="upload_max_filesize" class="layui-input" placeholder="1024M"></div>
+              <div class="php-ini-item"><label>post_max_size</label><input type="text" name="post_max_size"
+                  class="layui-input" placeholder="1024M"></div>
+              <div class="php-ini-item"><label>max_execution_time</label><input type="number" name="max_execution_time"
+                  class="layui-input" placeholder="300"></div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- View: 系统设置 -->
+      <div id="view-settings" class="layui-anim layui-anim-fadein" style="display:none; flex: 1;">
+        <div class="set-card">
+          <div class="set-head">
+            <span class="set-title">建站默认首选项</span>
+            <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" id="btn-save-driver-settings">保存</button>
+          </div>
+          <form class="layui-form" lay-filter="form-driver-settings">
+            <div class="set-row">
+              <span class="set-label">Web 服务器</span>
+              <input type="radio" name="ws_type" value="nginx" title="Nginx" checked>
+              <input type="radio" name="ws_type" value="apache" title="Apache">
+            </div>
+            <div class="set-hint">此设置仅决定"新建网站"时的默认选择。现有站点驱动互不影响，支持混合运行。</div>
+          </form>
+        </div>
+
+        <div class="set-card">
+          <div class="set-head">
+            <span class="set-title">基础参数配置</span>
+            <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" id="btn-save-upload-limit">保存</button>
+          </div>
+          <div class="set-hint">修改 client_max_body_size，Apache 模式下请手动管理。</div>
+          <form class="layui-form" lay-filter="form-upload-limit">
+            <div class="set-row">
+              <span class="set-label">最大上传大小</span>
+              <input type="text" name="upload_limit" id="input-upload-limit" placeholder="例如 1024M" class="layui-input set-input">
+            </div>
+          </form>
+        </div>
+
+        <div class="set-card">
+          <div class="set-head">
+            <span class="set-title">网络访问</span>
+            <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" id="btn-save-ipv6">保存</button>
+          </div>
+          <form class="layui-form" lay-filter="form-ipv6">
+            <div class="set-row">
+              <span class="set-label">IPv6 访问站点</span>
+              <input type="checkbox" name="ipv6_enable" id="ipv6-enable" lay-skin="switch" lay-text="开启|关闭" lay-filter="ipv6-enable">
+            </div>
+          </form>
+          <div class="set-hint">默认关闭。开启后站点（Nginx/Apache）将监听 IPv6，可被公网 IPv6 访问，存在服务暴露风险。数据库始终仅监听本机，不受影响。</div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-head">
+            <span class="set-title">数据库</span>
+            <div class="set-head-actions">
+              <a class="layui-btn layui-btn-sm layui-btn-normal" id="btn-open-pma" href="javascript:;" target="_blank" style="display:none;">打开数据库管理</a>
+              <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" id="btn-set-db-pass" style="display:none;">设置 root 密码</button>
+            </div>
+          </div>
+          <div id="db-status-card">载入中...</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 模板：网站操作栏 -->
+  <script type="text/html" id="site-bar">
+    <div class="tbl-actions">
+      <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="fix-perm">权限修复</a>
+      <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="edit-port">修改端口</a>
+      {{# if (d.enabled) { }}
+      <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="disable">停用</a>
+      {{# } else { }}
+      <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="enable">启用</a>
+      {{# } }}
+      <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">删除</a>
+    </div>
+  </script>
+
+  <!-- 模板：代理操作栏（保留占位） -->
+  <script type="text/html" id="proxy-bar">
+    <div class="tbl-actions">
+      <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">删除</a>
+    </div>
+  </script>
+
+  <!-- 模板：新建网站 -->
+  <div id="tpl-create-site" style="display:none; padding:25px;">
+    <form class="layui-form" lay-filter="form-create-site">
+      <div class="layui-form-item">
+        <label class="layui-form-label">网站名称</label>
+        <div class="layui-input-block">
+          <input type="text" name="name" placeholder="例如: 我的网站 (可选)" class="layui-input">
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">模式</label>
+        <div class="layui-input-block">
+          <input type="radio" name="mode" value="port" title="端口模式" lay-filter="site-mode" checked>
+          <input type="radio" name="mode" value="domain" title="域名模式" lay-filter="site-mode">
+        </div>
+      </div>
+      <div class="layui-form-item" id="field-domain" style="display:none;">
+        <label class="layui-form-label">域名</label>
+        <div class="layui-input-block">
+          <input type="text" name="domain" id="input-site-domain" placeholder="example.com" class="layui-input">
+          <div class="layui-word-aux" id="cert-check-hint"></div>
+        </div>
+      </div>
+      <div class="layui-form-item" id="field-port-group">
+        <label class="layui-form-label">端口</label>
+        <div class="layui-input-block">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <input type="checkbox" name="use_http" title="HTTP" lay-skin="primary" checked>
+            <input type="number" name="port" placeholder="80" class="layui-input" style="width:130px;">
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; margin-top:8px;">
+            <input type="checkbox" name="use_https" title="HTTPS" lay-skin="primary">
+            <input type="number" name="port_ssl" placeholder="443" class="layui-input" style="width:130px;">
+          </div>
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">Web 服务器</label>
+        <div class="layui-input-block">
+          <input type="radio" name="ws_type" value="nginx" title="Nginx" lay-filter="ws_type" checked>
+          <input type="radio" name="ws_type" value="apache" title="Apache" lay-filter="ws_type">
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">PHP 版本</label>
+        <div class="layui-input-block">
+          <select name="php_version" id="select-php-version" lay-search>
+            <option value="">载入中...</option>
+          </select>
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">网站压缩包</label>
+        <div class="layui-input-block" style="display:flex; gap:10px; align-items:center;">
+          <span id="input-archive-path" class="path-line optional" title="仅可通过「选择」按钮选取（可选）"></span>
+          <button type="button" class="layui-btn layui-btn-primary" id="btn-pick-archive">选择</button>
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">网站根目录</label>
+        <div class="layui-input-block" style="display:flex; gap:10px; align-items:center;">
+          <span id="input-root-path" class="path-line" title="仅可通过「浏览」按钮选取"></span>
+          <button type="button" class="layui-btn layui-btn-primary" id="btn-browse-root">浏览</button>
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">伪静态模板</label>
+        <div class="layui-input-block">
+          <select id="select-rewrite-template" lay-filter="rewrite-template">
+            <option value="">不使用模板（手动填写下方规则）</option>
+          </select>
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">伪静态</label>
+        <div class="layui-input-block">
+          <textarea name="rewrite" id="textarea-rewrite" placeholder="Nginx rules or Apache .htaccess rules (可选)"
+            class="layui-textarea"></textarea>
+        </div>
+      </div>
+      <div class="layui-form-item" style="margin-top:25px; text-align:right;">
+        <button class="layui-btn layui-btn-normal" lay-submit lay-filter="submit-create-site">确认创建</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 模板：修改端口 -->
+  <div id="tpl-edit-port" style="display:none; padding:25px;">
+    <form class="layui-form" lay-filter="form-edit-port">
+      <input type="hidden" name="site_name">
+      <div class="layui-form-item">
+        <label class="layui-form-label">HTTP 端口</label>
+        <div class="layui-input-block">
+          <input type="number" name="port" class="layui-input">
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">HTTPS 端口</label>
+        <div class="layui-input-block">
+          <input type="number" name="port_https" placeholder="留空则禁用 HTTPS" class="layui-input">
+        </div>
+      </div>
+      <div class="layui-form-item" style="margin-top:25px; text-align:right;">
+        <button class="layui-btn layui-btn-normal" lay-submit lay-filter="submit-edit-port">保存</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 模板：申请证书 -->
+  <div id="tpl-apply-cert" style="display:none; padding:25px;">
+    <form class="layui-form" lay-filter="form-apply-cert">
+      <div class="layui-form-item">
+        <label class="layui-form-label">域名</label>
+        <div class="layui-input-block">
+          <input type="text" name="domain" required lay-verify="required" placeholder="例如: *.example.com 或 example.com"
+            class="layui-input">
+          <div class="layui-word-aux">泛域名请用 *.example.com，同时覆盖主域名和所有子域名。</div>
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">DNS 服务商</label>
+        <div class="layui-input-block">
+          <select name="provider" id="select-dns-provider">
+            <option value="alidns">阿里云 DNS</option>
+            <option value="dnspod">腾讯云 DNSPod</option>
+          </select>
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">AccessKey ID</label>
+        <div class="layui-input-block">
+          <input type="text" name="key" class="layui-input">
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">AccessKey Secret</label>
+        <div class="layui-input-block">
+          <input type="password" name="secret" class="layui-input">
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">邮箱</label>
+        <div class="layui-input-block">
+          <input type="text" name="email" required lay-verify="required" placeholder="用于注册 ACME 账号（必填，需有效邮箱）"
+            class="layui-input">
+        </div>
+      </div>
+      <div class="layui-form-item" style="margin-top:25px; text-align:right;">
+        <button class="layui-btn layui-btn-normal" lay-submit lay-filter="submit-apply-cert">申请证书</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 模板：证书日志 -->
+  <div id="tpl-cert-log" style="display:none; padding:20px;">
+    <pre id="cert-log-content"
+      style="background:#1e1e1e;color:#d4d4d4;padding:12px;border-radius:6px;min-height:300px;max-height:500px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:0;">加载中...</pre>
+  </div>
+
+  <script type="module">
+    // 引入飞牛前端 SDK，暴露到全局供 script.js 使用（仅在用户点击「浏览」授权时调用）
+    import { TrimApp } from './trimapp.js';
+    window.TrimApp = TrimApp;
+  </script>
+  <script src="layui.js"></script>
+  <script src="script.js?v=1.4.84"></script>
+</body>
+
+</html>

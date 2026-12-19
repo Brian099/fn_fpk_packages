@@ -248,6 +248,20 @@ body {
     background: var(--color-success-subtle);
 }
 
+.chip-authorize {
+    border: none;
+    background: transparent;
+    color: var(--color-primary, #3478f6);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0 2px;
+    white-space: nowrap;
+}
+.chip-authorize:hover {
+    text-decoration: underline;
+}
+
 .header-right-tools {
     display: flex;
     align-items: center;

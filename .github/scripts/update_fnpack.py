@@ -109,21 +109,95 @@ def find_source_dir(appname, search_base="."):
     return direct_path
 
 
-def update_app_entry(fnpack_path, repo, tag, fpk_file, source_dir=None, search_base="."):
+def discover_app_dirs(search_base="."):
+    """Discover all app source dirs under search_base.
+
+    Supports both `fn-xxx/manifest` and `fn-xxx/<subdir>/manifest`
+    (e.g. fn-音乐助手/飞牛应用/manifest).
+    """
+    dirs = []
+    for entry in sorted(os.listdir(search_base)):
+        if not entry.startswith("fn-"):
+            continue
+        path = os.path.join(search_base, entry)
+        if not os.path.isdir(path):
+            continue
+        if os.path.isfile(os.path.join(path, "manifest")):
+            dirs.append(path)
+            continue
+        for sub in sorted(os.listdir(path)):
+            sub_path = os.path.join(path, sub)
+            if os.path.isdir(sub_path) and os.path.isfile(os.path.join(sub_path, "manifest")):
+                dirs.append(sub_path)
+                break
+    return dirs
+
+
+ARCH_SUFFIX_ALIASES = {
+    "x86_64": "x86",
+    "aarch64": "arm",
+}
+
+ARCH_ORDER = ["x86", "arm", "loongarch", "riscv", "all"]
+
+
+def parse_fpk_basename(basename):
+    """Parse fpk filename: App_v1.2.3.fpk / App_v1.2.3_x86.fpk -> (appname, version, arch)."""
+    arch = None
+    stem = basename
+    m = re.match(r"^(.+?)[-_](x86_64|aarch64|x86|arm|loongarch|riscv|all)$", stem)
+    if m:
+        stem = m.group(1)
+        arch = ARCH_SUFFIX_ALIASES.get(m.group(2), m.group(2))
+    m2 = re.match(r"^(.+?)[-_]v?([0-9]+\.[0-9]+.*)$", stem)
+    if m2:
+        return m2.group(1), m2.group(2), arch
+    return stem, "", arch
+
+
+def prune_apps(fnpack_path, search_base="."):
+    """Remove app entries in fnpack.json whose source no longer exists."""
+    if not os.path.exists(fnpack_path):
+        print(f"Warning: {fnpack_path} not found, skip prune")
+        return
+    content = read_text_file(fnpack_path)
+    try:
+        data = json.loads(content) if content else {}
+    except Exception as e:
+        print(f"Warning: failed to parse {fnpack_path}: {e}")
+        return
+
+    valid = set()
+    for app_dir in discover_app_dirs(search_base):
+        m = parse_kv_file(os.path.join(app_dir, "manifest"))
+        an = m.get("appname")
+        if an:
+            valid.add(an)
+
+    apps = data.get("apps", {})
+    removed = sorted(k for k in apps if k not in valid)
+    for k in removed:
+        apps.pop(k, None)
+
+    if removed:
+        with open(fnpack_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        print("Pruned stale app entries: " + ", ".join(removed))
+    else:
+        print("No stale app entries.")
+
+
+def update_app_entry(fnpack_path, repo, tag, fpk_file, source_dir=None, search_base=".", platform_override=None):
     """Update single app entry in fnpack.json."""
     if not os.path.exists(fpk_file):
         print(f"Warning: FPK file not found: {fpk_file}")
         return
 
     basename = os.path.splitext(os.path.basename(fpk_file))[0]
-    appname = basename
-    version = ""
-
-    # Match naming: appname_v1.0.0 or appname-v1.0.0
-    m_match = re.match(r"^(.+)[-_]v?([0-9]+\.[0-9]+.*)$", basename)
-    if m_match:
-        appname = m_match.group(1)
-        version = m_match.group(2)
+    appname, version, arch = parse_fpk_basename(basename)
+    if not appname:
+        appname = basename
 
     if not source_dir or not os.path.isdir(source_dir):
         source_dir = find_source_dir(appname, search_base)
@@ -266,7 +340,12 @@ def update_app_entry(fnpack_path, repo, tag, fpk_file, source_dir=None, search_b
 
     packages = ver_entry.setdefault("packages", {})
 
-    arch_key = platform_list[0] if platform_list else "x86"
+    if platform_override:
+        arch_key = platform_override
+    elif arch:
+        arch_key = arch
+    else:
+        arch_key = platform_list[0] if platform_list else "x86"
     download_url = f"https://github.com/{repo}/releases/download/{tag}/{basename}.fpk"
 
     packages[arch_key] = {
@@ -274,6 +353,18 @@ def update_app_entry(fnpack_path, repo, tag, fpk_file, source_dir=None, search_b
         "size": size_bytes,
         "sha256": sha256_hex
     }
+
+    # Platform list = union of platforms present in releases (multi-arch aware)
+    all_platforms = set()
+    for rel in releases.values():
+        all_platforms.update(rel.get("packages", {}).keys())
+    # 拆分构建（显式 --platform）时以实际包为准，不并入 manifest 的 platform=all
+    if not platform_override and not arch:
+        all_platforms.update(platform_list)
+    app_entry["platform"] = sorted(
+        all_platforms,
+        key=lambda x: (ARCH_ORDER.index(x) if x in ARCH_ORDER else len(ARCH_ORDER), x)
+    )
 
     # Save to file
     with open(fnpack_path, "w", encoding="utf-8") as f:
@@ -286,22 +377,33 @@ def update_app_entry(fnpack_path, repo, tag, fpk_file, source_dir=None, search_b
 def main():
     parser = argparse.ArgumentParser(description="Update fnpack.json with built fpk files.")
     parser.add_argument("--fnpack", required=True, help="Path to fnpack.json")
-    parser.add_argument("--repo", required=True, help="GitHub repository (owner/repo)")
-    parser.add_argument("--tag", required=True, help="Release tag")
+    parser.add_argument("--repo", help="GitHub repository (owner/repo)")
+    parser.add_argument("--tag", help="Release tag")
     parser.add_argument("--fpk", help="Path to a single fpk file")
     parser.add_argument("--source-dir", help="Path to the app source directory")
+    parser.add_argument("--platform", help="Override platform for this package (x86/arm/all)")
+    parser.add_argument("--prune", action="store_true", help="Remove app entries whose source no longer exists")
     parser.add_argument("--search-base", default=".", help="Base directory to search for app source dirs")
 
     args = parser.parse_args()
 
+    if args.prune:
+        prune_apps(args.fnpack, args.search_base)
+        if not args.fpk:
+            return
+
     if args.fpk:
+        if not args.repo or not args.tag:
+            print("Error: --repo and --tag are required with --fpk")
+            sys.exit(1)
         update_app_entry(
             fnpack_path=args.fnpack,
             repo=args.repo,
             tag=args.tag,
             fpk_file=args.fpk,
             source_dir=args.source_dir,
-            search_base=args.search_base
+            search_base=args.search_base,
+            platform_override=args.platform
         )
     else:
         print("Error: --fpk is required")

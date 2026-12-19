@@ -1,0 +1,17 @@
+appname = WebEngine
+version = 1.4.87
+display_name = Web站擎
+desc = 一站式原生建站中心：内置 Nginx/Apache 双引擎、PHP 8.2/8.3/8.4、MariaDB 与 phpMyAdmin，支持 ACME 泛域名证书、域名/端口建站，内置 WordPress、Typecho、ThinkPHP、Discuz 等常见 CMS 伪静态模板一键套用，全程图形化管理。
+platform = all
+source = thirdparty
+maintainer = Giraff
+maintainer_url = https://giraff.fun
+distributor = Giraff
+distributor_url = https://giraff.fun
+service_port = 8080
+checkport = true
+ctl_stop = true
+micro_app = true
+desktop_uidir = ui
+desktop_applaunchname = WebEngine.main
+changelog = 1.4.87 修复向导 IPv6 开关默认值格式导致需多次点击的问题。

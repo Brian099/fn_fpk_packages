@@ -40,6 +40,7 @@
                 <div class="chip" id="chip-music-dir" title="音乐库挂载状态">
                     <span class="dot"></span>
                     <span class="label" id="music-dir-label">未挂载</span>
+                    <button type="button" id="btn-authorize-dir" class="chip-authorize" title="点击选择并授权音乐目录（无需重启，立即生效）">＋授权目录</button>
                 </div>
                 <div class="chip" id="chip-feiniu" title="飞牛 NAS 音乐连接状态">
                     <span class="dot"></span>
@@ -1307,6 +1308,11 @@
     <!-- 弹窗与 Toast 容器 -->
     <div id="toast-container" class="toast-container"></div>
 
+    <script type="module">
+      // 引入飞牛前端 SDK，暴露到全局供 app.js 使用（仅在用户点击授权时调用）
+      import { TrimApp } from '/static/trimapp.js';
+      window.TrimApp = TrimApp;
+    </script>
     <script src="/static/app.js"></script>
 </body>
 </html>
