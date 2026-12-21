@@ -25,10 +25,10 @@ if [ -f "$DATA_DIR/ports.conf" ]; then
   # shellcheck disable=SC1090
   . "$DATA_DIR/ports.conf"
 fi
-NGINX_PORT="${NGINX_PORT:-8080}"
-APACHE_PORT="${APACHE_PORT:-8081}"
+NGINX_PORT="${NGINX_PORT:-28431}"
+APACHE_PORT="${APACHE_PORT:-26137}"
 MARIADB_PORT="${MARIADB_PORT:-13306}"
-PMA_PORT="${PMA_PORT:-8082}"
+PMA_PORT="${PMA_PORT:-29741}"
 IPV6_ENABLE="${IPV6_ENABLE:-false}"
 
 port_listening() { ss -tln 2>/dev/null | grep -q ":$1 "; }
@@ -136,7 +136,7 @@ gen_nginx_block() {
   sock=$(php_socket "$php")
   sname=$(server_name_of "$mode" "$domain")
 
-  # 域名模式且证书存在：生成 8080 跳转 + 8443 SSL
+  # 域名模式且证书存在：生成 HTTP（NGINX_PORT）跳转 + 8443 SSL
   if [ "$mode" = "domain" ] && [ -n "$domain" ]; then
     cert=$(cert_paths_of "$domain")
     if [ -n "$cert" ]; then
@@ -494,6 +494,7 @@ gen_php_ini_all() {
     inidir="$ETC_DIR/php-ini/php$v"
     inifile="$inidir/php.ini"
     mkdir -p "$inidir"
+    mkdir -p "$DATA_DIR/tmp" "$DATA_DIR/sessions" 2>/dev/null
     {
       echo "extension_dir = $APP_DIR/bin/$ARCH_DIR/php$v/usr/lib/php/$apiver"
       # 依赖优先：mysqlnd / pdo 必须最先加载
@@ -516,6 +517,10 @@ gen_php_ini_all() {
       echo "max_execution_time = $maxtime"
       echo "max_input_time = 300"
       echo "date.timezone = Asia/Shanghai"
+      echo "upload_tmp_dir = $DATA_DIR/tmp"
+      echo "session.save_path = $DATA_DIR/sessions"
+      echo "display_errors = Off"
+      echo "log_errors = On"
     } > "$inifile"
   done
 }
@@ -552,9 +557,16 @@ case "$ACTION" in
     php82=$(body_get "$body" php82); [ -z "$php82" ] && php82=true
     php83=$(body_get "$body" php83); [ -z "$php83" ] && php83=true
     php84=$(body_get "$body" php84); [ -z "$php84" ] && php84=true
-    # 保留 ENABLE_APACHE，避免覆盖丢失
+    # 保留 ENABLE_NGINX / ENABLE_APACHE / ENABLE_MARIADB，避免覆盖丢失
+    nginx=$(comp_get ENABLE_NGINX)
     apache=$(comp_get ENABLE_APACHE); [ -z "$apache" ] && apache=true
-    printf 'ENABLE_APACHE=%s\nENABLE_PHP82=%s\nENABLE_PHP83=%s\nENABLE_PHP84=%s\n' "$apache" "$php82" "$php83" "$php84" > "$DATA_DIR/components.conf"
+    mariadb=$(comp_get ENABLE_MARIADB)
+    {
+      [ -n "$nginx" ] && printf 'ENABLE_NGINX=%s\n' "$nginx"
+      printf 'ENABLE_APACHE=%s\n' "$apache"
+      [ -n "$mariadb" ] && printf 'ENABLE_MARIADB=%s\n' "$mariadb"
+      printf 'ENABLE_PHP82=%s\nENABLE_PHP83=%s\nENABLE_PHP84=%s\n' "$php82" "$php83" "$php84"
+    } > "$DATA_DIR/components.conf"
     apply_php_state 82 "$php82"
     apply_php_state 83 "$php83"
     apply_php_state 84 "$php84"

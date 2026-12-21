@@ -14,14 +14,14 @@ if command -v setcap >/dev/null 2>&1; then
 fi
 # 用安装向导的选择覆盖运行时开关（重装时不会沿用旧配置）
 mkdir -p "$DATA_DIR" 2>/dev/null
-printf 'ENABLE_APACHE=%s\nENABLE_PHP82=%s\nENABLE_PHP83=%s\nENABLE_PHP84=%s\n' \
-  "${wizard_enable_apache:-false}" "${wizard_enable_php82:-false}" \
-  "${wizard_enable_php83:-false}" "${wizard_enable_php84:-false}" \
+printf 'ENABLE_NGINX=%s\nENABLE_APACHE=%s\nENABLE_MARIADB=%s\nENABLE_PHP82=%s\nENABLE_PHP83=%s\nENABLE_PHP84=%s\n' \
+  "${wizard_enable_nginx:-false}" "${wizard_enable_apache:-false}" "${wizard_enable_mariadb:-false}" \
+  "${wizard_enable_php82:-false}" "${wizard_enable_php83:-false}" "${wizard_enable_php84:-false}" \
   > "$DATA_DIR/components.conf"
 # 用向导值写入端口配置（MariaDB 端口已内置为回环监听，不再暴露给用户配置）
 printf 'NGINX_PORT=%s\nAPACHE_PORT=%s\nPMA_PORT=%s\nIPV6_ENABLE=%s\n' \
-  "${wizard_nginx_port:-8080}" "${wizard_apache_port:-8081}" \
-  "${wizard_phpmyadmin_port:-8082}" "${wizard_ipv6_enable:-false}" \
+  "${wizard_nginx_port:-28431}" "${wizard_apache_port:-26137}" \
+  "${wizard_phpmyadmin_port:-29741}" "${wizard_ipv6_enable:-false}" \
   > "$DATA_DIR/ports.conf"
 # 删除旧生成配置，使其按新端口重新生成
 rm -f "${TRIM_PKGETC}/nginx.conf" "${TRIM_PKGETC}/httpd.conf" "${TRIM_PKGETC}/my.cnf" 2>/dev/null

@@ -40,12 +40,14 @@ fn-WebEngine/
 
 | 端口 | 用途 |
 |---|---|
-| 8080 | Nginx 默认站点 / 域名站 HTTP |
-| 8081 | Apache 默认站点 |
-| 8082 | phpMyAdmin |
+| 28431 | Nginx 默认站点 / 域名站 HTTP |
+| 26137 | Apache 默认站点 |
+| 29741 | phpMyAdmin |
 | 8443 | 域名站 HTTPS |
 
 > 80/443 由系统自用，本应用不占用。MariaDB 已内置为仅本机回环监听（127.0.0.1），不对外、不提供端口配置。
+>
+> `manifest` 的 `service_port` 使用 `service_port = ${wizard_nginx_port}` 动态声明（需 fnOS ≥ 1.2.1200）：系统启动前检查的是安装向导里实际填写的 Nginx 端口，不再固定检查 8080。
 
 ## 打包（拆分 x86 / arm 两个架构包）
 

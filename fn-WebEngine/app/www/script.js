@@ -282,7 +282,7 @@ layui.use(['element', 'table', 'layer', 'form', 'laypage'], function () {
                 });
             };
 
-            var pmaPort = data.pma_port || '8082';
+        var pmaPort = data.pma_port || '29741';
             var htmlOverview = '';
             var htmlSettings = '';
             var hasRunningSystemDb = false;
