@@ -69,9 +69,9 @@ type Server struct {
 	frontendFS   http.FileSystem
 	trimClient   *trimapi.Client
 
-	// 实时授权目录缓存（通过飞牛开放 API 查询，授权后无需重启即可刷新）
+	// 实时授权目录缓存（按飞牛系统 UID 区分个人授权目录，授权后无需重启即可刷新）
 	dirsMu         sync.RWMutex
-	authorizedDirs []string
+	authorizedDirs map[string][]string
 
 	sessionsMu sync.RWMutex
 	sessions   map[string]*LocalSession
@@ -92,20 +92,21 @@ func NewServer(cfg *config.Config, db *database.DB, frontendFS http.FileSystem) 
 	fnImporter := feiniu.NewImporter(fnClient)
 
 	s := &Server{
-		cfg:          cfg,
-		db:           db,
-		detector:     det,
-		dedup:        dedup,
-		fileOp:       fileOp,
-		playlist:     pl,
-		feiniuClient: fnClient,
-		fnImporter:   fnImporter,
-		frontendFS:   frontendFS,
-		trimClient:   trimapi.NewClient(""),
-		sessions:     make(map[string]*LocalSession),
-		formatProg:   TaskProgress{Status: "idle"},
-		dedupProg:    TaskProgress{Status: "idle"},
-		losslessProg: TaskProgress{Status: "idle"},
+		cfg:            cfg,
+		db:             db,
+		detector:       det,
+		dedup:          dedup,
+		fileOp:         fileOp,
+		playlist:       pl,
+		feiniuClient:   fnClient,
+		fnImporter:     fnImporter,
+		frontendFS:     frontendFS,
+		trimClient:     trimapi.NewClient(""),
+		authorizedDirs: make(map[string][]string),
+		sessions:       make(map[string]*LocalSession),
+		formatProg:     TaskProgress{Status: "idle"},
+		dedupProg:      TaskProgress{Status: "idle"},
+		losslessProg:   TaskProgress{Status: "idle"},
 	}
 	return s
 }
@@ -115,17 +116,14 @@ func (s *Server) Handler() http.Handler {
 
 	// 认证与系统解锁状态 (公共接口)
 	mux.HandleFunc("GET /api/auth/status", s.handleAuthStatus)
-	mux.HandleFunc("POST /api/auth/init", s.handleAuthInit)
-	mux.HandleFunc("POST /api/auth/login", s.handleAuthLogin)
-	mux.HandleFunc("POST /api/auth/logout", s.handleAuthLogout)
 
-	// 系统硬件与环境状态 (需本地管理员登录)
+	// 系统硬件与环境状态 (需通过飞牛统一网关的管理员身份)
 	mux.HandleFunc("GET /api/system/status", s.requireSystemUnlock(s.handleSystemStatus))
 	mux.HandleFunc("GET /api/system/dir-stats", s.requireSystemUnlock(s.handleDirStats))
 	mux.HandleFunc("GET /api/system/authorized-dirs", s.requireSystemUnlock(s.handleAuthorizedDirs))
 
-	// 飞牛音乐凭据连接与状态 (需本地管理员登录，飞牛仅作为音乐服务凭据)
-	mux.HandleFunc("POST /api/feiniu/connect", s.requireSystemUnlock(s.handleFeiNiuConnect))
+	// 飞牛音乐登录态关联（使用飞牛系统登录态得到的 music-token，不保存密码）
+	mux.HandleFunc("POST /api/feiniu/session", s.requireSystemUnlock(s.handleFeiNiuSession))
 	mux.HandleFunc("GET /api/feiniu/status", s.requireSystemUnlock(s.handleFeiNiuStatus))
 	mux.HandleFunc("POST /api/feiniu/disconnect", s.requireSystemUnlock(s.handleFeiNiuDisconnect))
 
@@ -178,17 +176,56 @@ func (s *Server) Handler() http.Handler {
 	fileServer := http.FileServer(s.frontendFS)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", fileServer))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		f, err := s.frontendFS.Open("index.html")
+		raw, err := readFrontendFile(s.frontendFS, "index.html")
 		if err != nil {
 			http.Error(w, "index.html not found", 404)
 			return
 		}
-		defer f.Close()
+		prefix := strings.TrimRight(os.Getenv("GATEWAY_PREFIX"), "/")
+		// 注意：只能替换 href 占位符，不能替换 JS 中的属性名 window.__APP_BASE__。
+		page := strings.ReplaceAll(string(raw), "__APP_BASE_HREF__", prefix)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		io.Copy(w, f)
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write([]byte(page))
 	})
 
-	return recoverJSON(corsMiddleware(mux))
+	var handler http.Handler = recoverJSON(corsMiddleware(mux))
+	if prefix := strings.TrimRight(os.Getenv("GATEWAY_PREFIX"), "/"); prefix != "" {
+		handler = stripGatewayPrefix(prefix, handler)
+	}
+	return handler
+}
+
+// readFrontendFile 从内嵌前端文件系统读取文件内容。
+func readFrontendFile(fs http.FileSystem, name string) ([]byte, error) {
+	f, err := fs.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(f)
+}
+
+// stripGatewayPrefix 统一网关转发时保留 /app/{appname} 前缀，而应用内部路由不带前缀。
+// 这里仅剥离开头为 gatewayPrefix 的路径；与 gatewayPrefix 等价的根路径映射到 "/"。
+func stripGatewayPrefix(prefix string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		switch {
+		case p == prefix:
+			r.URL.Path = "/"
+			r.URL.RawPath = ""
+		case strings.HasPrefix(p, prefix+"/"):
+			r.URL.Path = strings.TrimPrefix(p, prefix)
+			if r.URL.Path == "" {
+				r.URL.Path = "/"
+			}
+			if r.URL.RawPath != "" {
+				r.URL.RawPath = strings.TrimPrefix(r.URL.RawPath, prefix)
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // recoverJSON 兜住 handler 内的 panic，保证前端始终能拿到 JSON 而不是空响应/连接被重置。
@@ -227,48 +264,128 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 
-func (s *Server) resolveTargetDirs(inputDir string) []string {
+// 统一网关注入的可信用户 Header（禁止信任客户端自行传入的同名值）。
+const (
+	hdrTrimUserID   = "X-Trim-Userid"
+	hdrTrimUsername = "X-Trim-Username"
+	hdrTrimIsAdmin  = "X-Trim-Isadmin"
+)
+
+func gatewayUID(r *http.Request) (int64, bool) {
+	raw := strings.TrimSpace(r.Header.Get(hdrTrimUserID))
+	if raw == "" {
+		return 0, false
+	}
+	uid, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || uid <= 0 {
+		return 0, false
+	}
+	return uid, true
+}
+
+func gatewayUIDString(r *http.Request) string {
+	uid, ok := gatewayUID(r)
+	if !ok {
+		return ""
+	}
+	return strconv.FormatInt(uid, 10)
+}
+
+func gatewayUsername(r *http.Request) string {
+	return strings.TrimSpace(r.Header.Get(hdrTrimUsername))
+}
+
+func gatewayIsAdmin(r *http.Request) bool {
+	return strings.EqualFold(strings.TrimSpace(r.Header.Get(hdrTrimIsAdmin)), "true")
+}
+
+func (s *Server) resolveTargetDirs(uid, inputDir string) []string {
 	inputDir = strings.TrimSpace(inputDir)
+	allowed := s.currentDirs(uid)
 	if inputDir == "" || inputDir == "__ALL__" {
-		if dirs := s.currentDirs(); len(dirs) > 0 {
-			return dirs
-		}
-		return []string{s.cfg.MusicDir}
+		return allowed
 	}
 	parsed := config.ParsePathList(inputDir)
-	if len(parsed) > 0 {
-		return parsed
+	var out []string
+	for _, p := range parsed {
+		if isUnderAnyDir(p, allowed) {
+			out = append(out, p)
+		}
 	}
-	return []string{inputDir}
+	return out
 }
 
-// currentDirs 返回当前有效音乐目录：优先实时授权目录，回退到启动时环境变量配置。
-func (s *Server) currentDirs() []string {
+// isUnderAnyDir 判断 path 是否等于或位于任一授权目录内。
+func isUnderAnyDir(p string, allowed []string) bool {
+	absP, err := filepath.Abs(p)
+	if err != nil {
+		return false
+	}
+	for _, d := range allowed {
+		absD, err := filepath.Abs(d)
+		if err != nil {
+			continue
+		}
+		if absP == absD || strings.HasPrefix(absP, absD+string(os.PathSeparator)) {
+			return true
+		}
+	}
+	return false
+}
+
+// currentDirs 返回该用户缓存的个人授权音乐目录（无环境变量兜底）。
+func (s *Server) currentDirs(uid string) []string {
 	s.dirsMu.RLock()
 	defer s.dirsMu.RUnlock()
-	if len(s.authorizedDirs) > 0 {
-		out := make([]string, len(s.authorizedDirs))
-		copy(out, s.authorizedDirs)
-		return out
+	list := s.authorizedDirs[uid]
+	if len(list) == 0 {
+		return nil
 	}
-	return s.cfg.MusicDirs
+	out := make([]string, len(list))
+	copy(out, list)
+	return out
 }
 
-// refreshAuthorizedDirs 通过飞牛开放 API 实时查询应用共享授权目录并更新缓存。
-// 授权在系统 ACL 层即时生效，这里只负责同步“授权目录列表”，失败时保留旧值。
-func (s *Server) refreshAuthorizedDirs() []string {
-	if s.trimClient == nil {
-		return s.currentDirs()
+// refreshAuthorizedDirs 通过飞牛开放 API 实时查询当前用户的个人授权目录并更新缓存。
+// uid 必须来自统一网关注入的 X-Trim-Userid，不能使用客户端传参。
+func (s *Server) refreshAuthorizedDirs(uid string) []string {
+	if uid == "" {
+		return nil
 	}
-	paths, err := s.trimClient.GetSharedAccessibleFolders()
+	if s.trimClient == nil {
+		return s.currentDirs(uid)
+	}
+	id, err := strconv.ParseInt(uid, 10, 64)
+	if err != nil || id <= 0 {
+		return s.currentDirs(uid)
+	}
+	paths, err := s.trimClient.GetUserAccessibleFolders(id)
 	if err != nil {
-		// 查询失败（如未接入/无 token/scope 未生效）时回退旧缓存或环境变量
-		return s.currentDirs()
+		// 查询失败时保留该用户上一次缓存
+		return s.currentDirs(uid)
 	}
 	s.dirsMu.Lock()
-	s.authorizedDirs = paths
+	s.authorizedDirs[uid] = paths
 	s.dirsMu.Unlock()
 	return paths
+}
+
+// musicRootFor 找到包含指定文件的已授权音乐目录，用于保留目录结构的复制/移动。
+func (s *Server) musicRootFor(uid, filePath string) string {
+	absFile, err := filepath.Abs(filePath)
+	if err != nil {
+		return filepath.Dir(filePath)
+	}
+	for _, d := range s.currentDirs(uid) {
+		absD, err := filepath.Abs(d)
+		if err != nil {
+			continue
+		}
+		if absFile == absD || strings.HasPrefix(absFile, absD+string(os.PathSeparator)) {
+			return absD
+		}
+	}
+	return filepath.Dir(absFile)
 }
 
 func collectAudioFiles(targetDirs []string, outputDir string) []string {
@@ -385,14 +502,23 @@ func scanMultiDirStats(targetDirs []string, outputDir string) DirStats {
 
 func (s *Server) handleDirStats(w http.ResponseWriter, r *http.Request) {
 	dirPath := r.URL.Query().Get("path")
-	targetDirs := s.resolveTargetDirs(dirPath)
+	uid := gatewayUIDString(r)
+	if dirs := s.refreshAuthorizedDirs(uid); len(dirs) == 0 && len(s.currentDirs(uid)) == 0 {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "尚未授权音乐目录，请先通过目录选择器授权"})
+		return
+	}
+	targetDirs := s.resolveTargetDirs(uid, dirPath)
+	if len(targetDirs) == 0 {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "请求的目录未被个人授权"})
+		return
+	}
 	stats := scanMultiDirStats(targetDirs, s.cfg.OutputDir)
 	writeJSON(w, http.StatusOK, stats)
 }
 
-// handleAuthorizedDirs 实时查询飞牛应用共享授权目录（授权后无需重启即可刷新）。
+// handleAuthorizedDirs 实时查询当前用户的飞牛个人授权目录（授权后无需重启即可刷新）。
 func (s *Server) handleAuthorizedDirs(w http.ResponseWriter, r *http.Request) {
-	paths := s.refreshAuthorizedDirs()
+	paths := s.refreshAuthorizedDirs(gatewayUIDString(r))
 	writeJSON(w, http.StatusOK, map[string]any{
 		"paths": paths,
 	})
@@ -400,7 +526,7 @@ func (s *Server) handleAuthorizedDirs(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSystemStatus(w http.ResponseWriter, r *http.Request) {
 	// 每次读取状态前同步最新授权目录（ACL 即时生效，目录列表也实时刷新）
-	dirs := s.refreshAuthorizedDirs()
+	dirs := s.refreshAuthorizedDirs(gatewayUIDString(r))
 
 	_, ffmpegErr := exec.LookPath(s.cfg.FFmpegPath)
 	chromaOk := deduplicator.IsChromaprintAvailable(s.cfg.FFmpegPath)
@@ -420,7 +546,7 @@ func (s *Server) handleSystemStatus(w http.ResponseWriter, r *http.Request) {
 	lossProg := s.losslessProg
 	s.mu.Unlock()
 
-	mainDir := s.cfg.MusicDir
+	mainDir := ""
 	if len(dirs) > 0 {
 		mainDir = dirs[0]
 	}
@@ -445,14 +571,22 @@ func (s *Server) handleSystemStatus(w http.ResponseWriter, r *http.Request) {
 // ----------------- 格式检查 -----------------
 
 type FormatScanReq struct {
-	MusicDir string `json:"music_dir"`
-	Workers  int    `json:"workers"`
+	MusicDir   string   `json:"music_dir"`
+	Workers    int      `json:"workers"`
+	TargetDirs []string `json:"-"`
 }
 
 func (s *Server) handleFormatScan(w http.ResponseWriter, r *http.Request) {
 	var req FormatScanReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		req.Workers = 4
+	}
+	uid := gatewayUIDString(r)
+	s.refreshAuthorizedDirs(uid)
+	req.TargetDirs = s.resolveTargetDirs(uid, req.MusicDir)
+	if len(req.TargetDirs) == 0 {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "请先通过目录选择器授权音乐目录"})
+		return
 	}
 
 	s.mu.Lock()
@@ -472,7 +606,7 @@ func (s *Server) handleFormatScan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) runFormatScanAsync(req FormatScanReq) {
-	targetDirs := s.resolveTargetDirs(req.MusicDir)
+	targetDirs := req.TargetDirs
 	workers := req.Workers
 	if workers <= 0 {
 		workers = s.cfg.MaxWorkers
@@ -664,7 +798,7 @@ func (s *Server) handleFormatActionSingle(w http.ResponseWriter, r *http.Request
 			det := s.detector.CheckFile(req.FilePath)
 			suggested = det.SuggestedExt
 		}
-		success, tgt, msg = s.fileOp.ProcessMismatched(req.FilePath, outDir, "copy", req.KeepStructure, req.FixExtension, suggested, s.cfg.MusicDir)
+		success, tgt, msg = s.fileOp.ProcessMismatched(req.FilePath, outDir, "copy", req.KeepStructure, req.FixExtension, suggested, s.musicRootFor(gatewayUIDString(r), req.FilePath))
 		if success {
 			if fi, err := os.Stat(req.FilePath); err == nil {
 				det := s.detector.CheckFile(req.FilePath)
@@ -690,12 +824,12 @@ func (s *Server) handleFormatActionSingle(w http.ResponseWriter, r *http.Request
 			det := s.detector.CheckFile(req.FilePath)
 			suggested = det.SuggestedExt
 		}
-		success, tgt, msg = s.fileOp.ProcessMismatched(req.FilePath, outDir, "move", req.KeepStructure, req.FixExtension, suggested, s.cfg.MusicDir)
+		success, tgt, msg = s.fileOp.ProcessMismatched(req.FilePath, outDir, "move", req.KeepStructure, req.FixExtension, suggested, s.musicRootFor(gatewayUIDString(r), req.FilePath))
 		if success {
 			s.db.DeleteFormatRecord(r.Context(), req.FilePath)
 		}
 	case "recycle":
-		success, tgt, msg = s.fileOp.MoveToRecycleBin(req.FilePath, "")
+		success, tgt, msg = s.fileOp.MoveToRecycleBin(req.FilePath, "", s.musicRootFor(gatewayUIDString(r), req.FilePath))
 		if success {
 			s.db.DeleteFormatRecord(r.Context(), req.FilePath)
 		}
@@ -725,8 +859,8 @@ type FormatBatchActionReq struct {
 	FilePaths     []string `json:"file_paths"`
 	Action        string   `json:"action"` // rename_fix, copy, move, recycle, delete
 	OutputDir     string   `json:"output_dir,omitempty"`
-	KeepStructure bool   `json:"keep_structure"`
-	FixExtension  bool   `json:"fix_extension"`
+	KeepStructure bool     `json:"keep_structure"`
+	FixExtension  bool     `json:"fix_extension"`
 }
 
 func (s *Server) handleFormatActionBatch(w http.ResponseWriter, r *http.Request) {
@@ -779,7 +913,7 @@ func (s *Server) handleFormatActionBatch(w http.ResponseWriter, r *http.Request)
 				}
 			}
 		case "copy":
-			success, tgt, msg = s.fileOp.ProcessMismatched(fp, outDir, "copy", req.KeepStructure, req.FixExtension, det.SuggestedExt, s.cfg.MusicDir)
+			success, tgt, msg = s.fileOp.ProcessMismatched(fp, outDir, "copy", req.KeepStructure, req.FixExtension, det.SuggestedExt, s.musicRootFor(gatewayUIDString(r), fp))
 			if success {
 				if fi, err := os.Stat(fp); err == nil {
 					s.db.UpsertFormatRecord(r.Context(), &database.FormatRecord{
@@ -799,12 +933,12 @@ func (s *Server) handleFormatActionBatch(w http.ResponseWriter, r *http.Request)
 				}
 			}
 		case "move":
-			success, tgt, msg = s.fileOp.ProcessMismatched(fp, outDir, "move", req.KeepStructure, req.FixExtension, det.SuggestedExt, s.cfg.MusicDir)
+			success, tgt, msg = s.fileOp.ProcessMismatched(fp, outDir, "move", req.KeepStructure, req.FixExtension, det.SuggestedExt, s.musicRootFor(gatewayUIDString(r), fp))
 			if success {
 				s.db.DeleteFormatRecord(r.Context(), fp)
 			}
 		case "recycle":
-			success, tgt, msg = s.fileOp.MoveToRecycleBin(fp, "")
+			success, tgt, msg = s.fileOp.MoveToRecycleBin(fp, "", s.musicRootFor(gatewayUIDString(r), fp))
 			if success {
 				s.db.DeleteFormatRecord(r.Context(), fp)
 			}
@@ -864,9 +998,10 @@ func (s *Server) handleFormatExport(w http.ResponseWriter, r *http.Request) {
 // ----------------- 指纹去重 -----------------
 
 type DedupComputeReq struct {
-	Mode     string `json:"mode"` // missing, recompute_all, retry_failed
-	MusicDir string `json:"music_dir"`
-	Workers  int    `json:"workers"`
+	Mode       string   `json:"mode"` // missing, recompute_all, retry_failed
+	MusicDir   string   `json:"music_dir"`
+	Workers    int      `json:"workers"`
+	TargetDirs []string `json:"-"`
 }
 
 func (s *Server) handleDedupCompute(w http.ResponseWriter, r *http.Request) {
@@ -874,6 +1009,13 @@ func (s *Server) handleDedupCompute(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		req.Mode = "missing"
 		req.Workers = 4
+	}
+	uid := gatewayUIDString(r)
+	s.refreshAuthorizedDirs(uid)
+	req.TargetDirs = s.resolveTargetDirs(uid, req.MusicDir)
+	if len(req.TargetDirs) == 0 {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "请先通过目录选择器授权音乐目录"})
+		return
 	}
 
 	s.mu.Lock()
@@ -906,7 +1048,7 @@ func (s *Server) handleDedupCancel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) runDedupComputeAsync(ctx context.Context, req DedupComputeReq) {
-	targetDirs := s.resolveTargetDirs(req.MusicDir)
+	targetDirs := req.TargetDirs
 	workers := req.Workers
 	if workers <= 0 {
 		workers = s.cfg.MaxWorkers
@@ -1067,7 +1209,7 @@ func (s *Server) handleDedupClean(w http.ResponseWriter, r *http.Request) {
 		var success bool
 		var tgt, msg string
 		if req.Action == "recycle" {
-			success, tgt, msg = s.fileOp.MoveToRecycleBin(fp, "")
+			success, tgt, msg = s.fileOp.MoveToRecycleBin(fp, "", s.musicRootFor(gatewayUIDString(r), fp))
 		} else if req.Action == "delete" {
 			success, tgt, msg = s.fileOp.DeletePermanently(fp)
 		} else {
@@ -1171,14 +1313,22 @@ func (s *Server) handleAudioStream(w http.ResponseWriter, r *http.Request) {
 // ----------------- 真假无损鉴别 -----------------
 
 type LosslessScanReq struct {
-	MusicDir string `json:"music_dir"`
-	Workers  int    `json:"workers"`
+	MusicDir   string   `json:"music_dir"`
+	Workers    int      `json:"workers"`
+	TargetDirs []string `json:"-"`
 }
 
 func (s *Server) handleLosslessScan(w http.ResponseWriter, r *http.Request) {
 	var req LosslessScanReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		req.Workers = 4
+	}
+	uid := gatewayUIDString(r)
+	s.refreshAuthorizedDirs(uid)
+	req.TargetDirs = s.resolveTargetDirs(uid, req.MusicDir)
+	if len(req.TargetDirs) == 0 {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "请先通过目录选择器授权音乐目录"})
+		return
 	}
 
 	s.mu.Lock()
@@ -1198,7 +1348,7 @@ func (s *Server) handleLosslessScan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) runLosslessScanAsync(req LosslessScanReq) {
-	targetDirs := s.resolveTargetDirs(req.MusicDir)
+	targetDirs := req.TargetDirs
 	workers := req.Workers
 	if workers <= 0 {
 		workers = s.cfg.MaxWorkers
@@ -1580,6 +1730,27 @@ func (s *Server) handleFeiNiuConnect(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleFeiNiuSession 用飞牛系统登录态关联得到的 music-token 接管飞牛音乐会话。
+// 不再接收/保存用户名密码；server_url 为前端当前系统访问地址（location.origin）。
+func (s *Server) handleFeiNiuSession(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ServerURL string `json:"server_url"`
+		Token     string `json:"token"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "error": "invalid json request"})
+		return
+	}
+	if err := s.feiniuClient.SetSessionToken(req.ServerURL, req.Token); err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"success": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success":    true,
+		"server_url": req.ServerURL,
+	})
+}
+
 func (s *Server) handleFeiNiuStatus(w http.ResponseWriter, r *http.Request) {
 	status := s.feiniuClient.GetStatus(r.Context())
 	writeJSON(w, http.StatusOK, status)
@@ -1948,21 +2119,21 @@ func (s *Server) getSessionFromRequest(r *http.Request) (string, bool) {
 	return sess.Username, true
 }
 
-// isSystemUnlocked 判断当前请求是否已通过本地管理员认证。
-// 飞牛 NAS 连接仅作为音乐服务凭据，不参与系统解锁判定，
-// 因此未登录本地账号的请求（含匿名请求）一律视为锁定。
-func (s *Server) isSystemUnlocked(r *http.Request) (bool, string, string) {
-	localUser, localAuth := s.getSessionFromRequest(r)
-	return localAuth, localUser, s.feiniuClient.GetUsername()
-}
-
+// requireSystemUnlock 只接受飞牛统一网关注入的登录态 Header。
+// 应用已去掉本地管理员账号体系，且入口仅管理员可见（allUsers=false）。
 func (s *Server) requireSystemUnlock(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		unlocked, _, _ := s.isSystemUnlocked(r)
-		if !unlocked {
+		if _, ok := gatewayUID(r); !ok {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{
-				"error": "系统尚未解锁，请先登录本地管理员账号",
+				"error": "未检测到飞牛系统登录态，请从飞牛桌面或统一网关入口访问",
 				"code":  401,
+			})
+			return
+		}
+		if !gatewayIsAdmin(r) {
+			writeJSON(w, http.StatusForbidden, map[string]any{
+				"error": "音乐工具箱仅允许管理员使用",
+				"code":  403,
 			})
 			return
 		}
@@ -1971,22 +2142,30 @@ func (s *Server) requireSystemUnlock(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	userCount, err := s.db.CountUsers(ctx)
-	initialized := err == nil && userCount > 0
-
-	localUser, localAuth := s.getSessionFromRequest(r)
+	uid, ok := gatewayUID(r)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{
+			"unlocked": false,
+			"error":    "未检测到飞牛系统登录态，请从飞牛桌面或统一网关入口访问",
+		})
+		return
+	}
+	username := gatewayUsername(r)
+	admin := gatewayIsAdmin(r)
 	feiniuConnected := s.feiniuClient.IsConnected()
 	feiniuUser := s.feiniuClient.GetUsername()
-	unlocked := localAuth
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"initialized":         initialized,
-		"local_authenticated": localAuth,
-		"local_user":          localUser,
+		"initialized":         true,
+		"unlocked":            admin,
+		"gateway":             true,
+		"gateway_uid":         uid,
+		"gateway_user":        username,
+		"gateway_is_admin":    admin,
+		"local_authenticated": true,
+		"local_user":          username,
 		"feiniu_connected":    feiniuConnected,
 		"feiniu_user":         feiniuUser,
-		"unlocked":            unlocked,
 	})
 }
 
@@ -2087,6 +2266,3 @@ func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 		"success": true,
 	})
 }
-
-
-

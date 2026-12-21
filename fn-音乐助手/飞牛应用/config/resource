@@ -1,5 +1,5 @@
 {
   "api-scope": [
-    "trim.file.sharedAccess"
+    "trim.file.userAccess"
   ]
 }

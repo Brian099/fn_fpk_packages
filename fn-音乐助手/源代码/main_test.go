@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -152,7 +153,7 @@ func TestDatabaseAndFileOperations(t *testing.T) {
 	}
 
 	// 移入回收站
-	ok, recyclePath, msg := fileOp.MoveToRecycleBin(newPath, "")
+	ok, recyclePath, msg := fileOp.MoveToRecycleBin(newPath, "", tempDir)
 	if !ok || !strings.Contains(recyclePath, "_recycle_bin") {
 		t.Fatalf("move to recycle failed: %s, msg: %s", recyclePath, msg)
 	}
@@ -320,146 +321,169 @@ func TestMultiDirectoryConfigAndPathParsing(t *testing.T) {
 	}
 }
 
-func TestLocalAuthGateAndSystemUnlock(t *testing.T) {
-	tempDir, _ := os.MkdirTemp("", "auth_test_*")
-	defer os.RemoveAll(tempDir)
-	db, err := database.OpenDB(filepath.Join(tempDir, "test.db"))
+func TestGatewayAdminAuthGate(t *testing.T) {
+	tempDir := t.TempDir()
+	db, err := database.OpenDB(filepath.Join(tempDir, "auth.db"))
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
 	defer db.Close()
 
-	ctx := context.Background()
+	cfg := &config.Config{MusicDir: tempDir, OutputDir: filepath.Join(tempDir, "out"), Port: 6828}
+	handler := server.NewServer(cfg, db, GetFrontendFileSystem()).Handler()
 
-	// 1. 检查初始状态无用户
-	cnt, err := db.CountUsers(ctx)
-	if err != nil || cnt != 0 {
-		t.Fatalf("expected 0 users, got %d (err: %v)", cnt, err)
-	}
-
-	// 2. 创建用户
-	u, err := db.CreateUser(ctx, "admin", "admin123")
-	if err != nil {
-		t.Fatalf("CreateUser failed: %v", err)
-	}
-	if u.Username != "admin" {
-		t.Fatalf("unexpected username: %s", u.Username)
+	admin := func(req *http.Request) {
+		req.Header.Set("X-Trim-Userid", "1000")
+		req.Header.Set("X-Trim-Username", "admin")
+		req.Header.Set("X-Trim-Isadmin", "true")
 	}
 
-	// 3. 密码验证
-	verifiedUser, err := db.VerifyUserPassword(ctx, "admin", "admin123")
-	if err != nil || verifiedUser == nil {
-		t.Fatalf("VerifyUserPassword failed: %v", err)
-	}
-	_, err = db.VerifyUserPassword(ctx, "admin", "wrongpassword")
-	if err == nil {
-		t.Fatalf("expected error on wrong password, got nil")
+	// 1) 没有统一网关登录态 Header -> 401
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest("GET", "/api/format/records", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 without gateway headers, got %d", rec.Code)
 	}
 
-	// 4. 重复用户名应报错
-	_, err = db.CreateUser(ctx, "admin", "anotherpass")
-	if err == nil {
-		t.Fatalf("expected error on duplicate username, got nil")
+	// 2) 非管理员 -> 403
+	rec = httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/api/system/status", nil)
+	req.Header.Set("X-Trim-Userid", "1001")
+	req.Header.Set("X-Trim-Username", "user")
+	req.Header.Set("X-Trim-Isadmin", "false")
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for non-admin, got %d", rec.Code)
 	}
 
-	// 5. 验证 Server 接口与 SystemUnlock 中间件
-	cfg := &config.Config{
-		MusicDir:  tempDir,
-		OutputDir: filepath.Join(tempDir, "out"),
-		Port:      6828,
-	}
-	frontendFS := GetFrontendFileSystem()
-	srv := server.NewServer(cfg, db, frontendFS)
-	handler := srv.Handler()
-
-	// 未解锁时请求受保护接口 -> 401
-	recProtected := httptest.NewRecorder()
-	reqProtected := httptest.NewRequest("GET", "/api/format/records", nil)
-	handler.ServeHTTP(recProtected, reqProtected)
-	if recProtected.Code != http.StatusUnauthorized {
-		t.Fatalf("expected 401 Unauthorized when not unlocked, got %d", recProtected.Code)
+	// 3) 管理员 -> 200
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest("GET", "/api/format/records", nil)
+	admin(req)
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for gateway admin, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	// 飞牛相关接口同样需要本地登录，不得作为解锁凭据
+	// 4) 本地账号接口已移除，只保留统一网关登录态
 	for _, c := range []struct{ method, path string }{
-		{"GET", "/api/feiniu/status"},
+		{"POST", "/api/auth/init"},
+		{"POST", "/api/auth/login"},
+		{"POST", "/api/auth/logout"},
 		{"POST", "/api/feiniu/connect"},
-		{"POST", "/api/feiniu/disconnect"},
-		{"GET", "/api/system/status"},
-		{"GET", "/api/system/dir-stats"},
 	} {
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(c.method, c.path, strings.NewReader("{}"))
+		rec = httptest.NewRecorder()
+		req = httptest.NewRequest(c.method, c.path, strings.NewReader("{}"))
+		admin(req)
 		handler.ServeHTTP(rec, req)
-		if rec.Code != http.StatusUnauthorized {
-			t.Fatalf("%s %s should require local login, got %d", c.method, c.path, rec.Code)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("%s %s should be removed (404), got %d", c.method, c.path, rec.Code)
 		}
 	}
 
-	// 用户登录获取 Token
-	loginBody := `{"username":"admin","password":"admin123"}`
-	recLogin := httptest.NewRecorder()
-	reqLogin := httptest.NewRequest("POST", "/api/auth/login", strings.NewReader(loginBody))
-	handler.ServeHTTP(recLogin, reqLogin)
-	if recLogin.Code != http.StatusOK {
-		t.Fatalf("expected 200 on login, got %d: %s", recLogin.Code, recLogin.Body.String())
+	// 5) auth/status 需要网关登录态，并返回管理员解锁信息
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest("GET", "/api/auth/status", nil)
+	admin(req)
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for auth/status, got %d", rec.Code)
 	}
-	var loginResp struct {
-		Success  bool   `json:"success"`
-		Token    string `json:"token"`
-		Username string `json:"username"`
+	var status struct {
+		Unlocked bool `json:"unlocked"`
+		Gateway  bool `json:"gateway"`
+		IsAdmin  bool `json:"gateway_is_admin"`
 	}
-	json.Unmarshal(recLogin.Body.Bytes(), &loginResp)
-	if !loginResp.Success || loginResp.Token == "" {
-		t.Fatalf("login failed or empty token: %+v", loginResp)
-	}
-
-	// 携带 Token 请求受保护接口 -> 200 OK
-	recWithToken := httptest.NewRecorder()
-	reqWithToken := httptest.NewRequest("GET", "/api/format/records", nil)
-	reqWithToken.Header.Set("Authorization", "Bearer "+loginResp.Token)
-	handler.ServeHTTP(recWithToken, reqWithToken)
-	if recWithToken.Code != http.StatusOK {
-		t.Fatalf("expected 200 OK with valid token, got %d", recWithToken.Code)
-	}
-
-	// 登录响应应下发 HttpOnly 会话 Cookie，供封面/音频等子资源请求自动携带凭据
-	var authCookie *http.Cookie
-	for _, ck := range recLogin.Result().Cookies() {
-		if ck.Name == "music_toolkit_token" {
-			authCookie = ck
-		}
-	}
-	if authCookie == nil {
-		t.Fatalf("expected music_toolkit_token cookie on login response")
-	}
-	if !authCookie.HttpOnly {
-		t.Fatalf("expected auth cookie to be HttpOnly")
-	}
-
-	// 仅携带 Cookie（无 Authorization 头）也应通过鉴权，模拟 <img>/<audio> 子资源请求
-	recWithCookie := httptest.NewRecorder()
-	reqWithCookie := httptest.NewRequest("GET", "/api/feiniu/status", nil)
-	reqWithCookie.AddCookie(&http.Cookie{Name: "music_toolkit_token", Value: loginResp.Token})
-	handler.ServeHTTP(recWithCookie, reqWithCookie)
-	if recWithCookie.Code != http.StatusOK {
-		t.Fatalf("expected 200 OK with auth cookie only, got %d", recWithCookie.Code)
-	}
-
-	// 用户退出登录
-	recLogout := httptest.NewRecorder()
-	reqLogout := httptest.NewRequest("POST", "/api/auth/logout", nil)
-	reqLogout.Header.Set("Authorization", "Bearer "+loginResp.Token)
-	handler.ServeHTTP(recLogout, reqLogout)
-
-	// 退出后再次请求受保护接口 -> 401
-	recAfterLogout := httptest.NewRecorder()
-	reqAfterLogout := httptest.NewRequest("GET", "/api/format/records", nil)
-	reqAfterLogout.Header.Set("Authorization", "Bearer "+loginResp.Token)
-	handler.ServeHTTP(recAfterLogout, reqAfterLogout)
-	if recAfterLogout.Code != http.StatusUnauthorized {
-		t.Fatalf("expected 401 Unauthorized after logout, got %d", recAfterLogout.Code)
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || !status.Unlocked || !status.Gateway || !status.IsAdmin {
+		t.Fatalf("unexpected auth status: %s", rec.Body.String())
 	}
 }
 
+func TestGatewayPrefixRoutingAndIndexBase(t *testing.T) {
+	t.Setenv("GATEWAY_PREFIX", "/app/music-toolkit")
+	tempDir := t.TempDir()
+	db, err := database.OpenDB(filepath.Join(tempDir, "prefix.db"))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+	cfg := &config.Config{MusicDir: tempDir, OutputDir: filepath.Join(tempDir, "out"), Port: 6832}
+	handler := server.NewServer(cfg, db, GetFrontendFileSystem()).Handler()
 
+	setAdmin := func(req *http.Request) {
+		req.Header.Set("X-Trim-Userid", "1000")
+		req.Header.Set("X-Trim-Username", "admin")
+		req.Header.Set("X-Trim-Isadmin", "true")
+	}
+
+	// 网关转发保留前缀，应用需剥离前缀后路由 /api/*
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/app/music-toolkit/api/auth/status", nil)
+	setAdmin(req)
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("prefixed auth status should be 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 首页（含无尾斜杠形式）应注入正确的 <base>，供前端相对静态资源与 API 前缀使用
+	for _, p := range []string{"/app/music-toolkit", "/app/music-toolkit/"} {
+		rec = httptest.NewRecorder()
+		req = httptest.NewRequest("GET", p, nil)
+		setAdmin(req)
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s should be 200, got %d", p, rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), `<base href="/app/music-toolkit/">`) {
+			t.Fatalf("%s should contain injected base href", p)
+		}
+		// 只能替换占位符，不能把 JS 中 window.__APP_BASE__ 的属性名也替换掉
+		if !strings.Contains(rec.Body.String(), `window.__APP_BASE__ = "/app/music-toolkit"`) {
+			t.Fatalf("%s should keep window.__APP_BASE__ identifier and inject its value", p)
+		}
+		if strings.Contains(rec.Body.String(), "window./app/") {
+			t.Fatalf("%s corrupted window.__APP_BASE__ identifier", p)
+		}
+		if !strings.Contains(rec.Body.String(), "from './static/trimapp.js'") {
+			t.Fatalf("%s should use a valid relative module specifier for TrimApp", p)
+		}
+	}
+
+	// 带前缀的静态资源路由
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest("GET", "/app/music-toolkit/static/app.js", nil)
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("prefixed static file should be 200, got %d", rec.Code)
+	}
+}
+
+func TestFrontendStandaloneAuthorizationFlow(t *testing.T) {
+	f, err := GetFrontendFileSystem().Open("app.js")
+	if err != nil {
+		t.Fatalf("open embedded app.js: %v", err)
+	}
+	defer f.Close()
+	raw, err := io.ReadAll(f)
+	if err != nil {
+		t.Fatalf("read app.js: %v", err)
+	}
+	js := string(raw)
+	for _, snippet := range []string{
+		"sdk.buildAppAuthUrl('pickUserFile'",
+		"sdk.parseAppAuthCallback(window.location.href)",
+		"waitForAppAuthResult(pop, state)",
+		"music-toolkit-app-auth-result",
+		"waitForMusicOAuthResult(pop)",
+		"music-oauth-result",
+		"BroadcastChannel('music-oauth-result-channel')",
+	} {
+		if !strings.Contains(js, snippet) {
+			t.Fatalf("standalone App Auth flow missing %q", snippet)
+		}
+	}
+	// 不能再等待 close 前的 1.5s 宿主探测，否则点击授权按钮后弹窗内容会明显延迟。
+	if strings.Contains(js, "await sdk.ready();") {
+		t.Fatal("directory authorization should not wait for sdk.ready() host discovery")
+	}
+}

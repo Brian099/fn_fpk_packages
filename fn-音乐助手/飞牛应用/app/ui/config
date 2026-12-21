@@ -5,9 +5,13 @@
             "icon": "images/icon_{0}.png",
             "type": "url",
             "protocol": "",
-            "port": "6826",
-            "url": "/",
-            "allUsers": true
+            "gatewayPrefix": "/app/music-toolkit",
+            "gatewaySocket": "app.sock",
+            "url": "/app/music-toolkit",
+            "allUsers": false,
+            "control": {
+                "accessPerm": "readonly"
+            }
         }
     }
 }

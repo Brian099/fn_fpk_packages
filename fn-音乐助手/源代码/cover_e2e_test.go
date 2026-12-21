@@ -99,19 +99,11 @@ func TestImportPlaylistCoverEndToEnd(t *testing.T) {
 	defer appServer.Close()
 
 	// 1. 初始化管理员并取得 token
-	initRec := doJSON(t, appServer.URL+"/api/auth/init", "", `{"username":"admin","password":"pass1234"}`)
-	var initResp struct {
-		Success bool   `json:"success"`
-		Token   string `json:"token"`
-	}
-	mustUnmarshal(t, initRec, &initResp)
-	if !initResp.Success || initResp.Token == "" {
-		t.Fatalf("初始化管理员失败: %s", initRec)
-	}
+	token := "gateway-admin"
 
 	// 2. 连接 mock 飞牛 NAS
-	connectBody := `{"server_url":"` + fnServer.URL + `","username":"tester","password":"123456"}`
-	connectRec := doJSON(t, appServer.URL+"/api/feiniu/connect", initResp.Token, connectBody)
+	connectBody := `{"server_url":"` + fnServer.URL + `","token":"mock-token"}`
+	connectRec := doJSON(t, appServer.URL+"/api/feiniu/session", token, connectBody)
 	if !strings.Contains(connectRec, `"success":true`) {
 		t.Fatalf("连接飞牛失败: %s", connectRec)
 	}
@@ -122,7 +114,7 @@ func TestImportPlaylistCoverEndToEnd(t *testing.T) {
 		"cover_url":"` + fnServer.URL + `/cover.jpg",
 		"songs":[{"index":1,"song_name":"不存在的歌曲","artist":"不存在的歌手"}]
 	}`
-	importRec := doJSON(t, appServer.URL+"/api/feiniu/playlist/import", initResp.Token, importBody)
+	importRec := doJSON(t, appServer.URL+"/api/feiniu/playlist/import", token, importBody)
 
 	var importResp struct {
 		Success bool `json:"success"`
@@ -154,6 +146,12 @@ func TestImportPlaylistCoverEndToEnd(t *testing.T) {
 	}
 }
 
+func setGatewayTestHeaders(req *http.Request) {
+	req.Header.Set("X-Trim-Userid", "1000")
+	req.Header.Set("X-Trim-Username", "admin")
+	req.Header.Set("X-Trim-Isadmin", "true")
+}
+
 func doJSON(t *testing.T, url, token, body string) string {
 	t.Helper()
 	req, err := http.NewRequest("POST", url, strings.NewReader(body))
@@ -162,7 +160,7 @@ func doJSON(t *testing.T, url, token, body string) string {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
+		setGatewayTestHeaders(req)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -228,23 +226,15 @@ func TestUploadPlaylistCoverEndToEnd(t *testing.T) {
 	appServer := httptest.NewServer(server.NewServer(cfg, db, GetFrontendFileSystem()).Handler())
 	defer appServer.Close()
 
-	initRec := doJSON(t, appServer.URL+"/api/auth/init", "", `{"username":"admin","password":"pass1234"}`)
-	var initResp struct {
-		Success bool   `json:"success"`
-		Token   string `json:"token"`
-	}
-	mustUnmarshal(t, initRec, &initResp)
-	if !initResp.Success {
-		t.Fatalf("初始化管理员失败: %s", initRec)
-	}
+	token := "gateway-admin"
 
-	connectBody := `{"server_url":"` + fnServer.URL + `","username":"tester","password":"123456"}`
-	if rec := doJSON(t, appServer.URL+"/api/feiniu/connect", initResp.Token, connectBody); !strings.Contains(rec, `"success":true`) {
+	connectBody := `{"server_url":"` + fnServer.URL + `","token":"mock-token"}`
+	if rec := doJSON(t, appServer.URL+"/api/feiniu/session", token, connectBody); !strings.Contains(rec, `"success":true`) {
 		t.Fatalf("连接飞牛失败: %s", rec)
 	}
 
 	// 1) 正常上传：PNG 图片 → 上传 → 写入歌单
-	rec := doMultipart(t, appServer.URL+"/api/feiniu/playlist/cover", initResp.Token,
+	rec := doMultipart(t, appServer.URL+"/api/feiniu/playlist/cover", token,
 		map[string]string{"guid": "pl-e2e-1", "name": "我的歌单"}, "file", "cover.png", e2ePNG)
 	var uploadResp struct {
 		Success bool   `json:"success"`
@@ -268,7 +258,7 @@ func TestUploadPlaylistCoverEndToEnd(t *testing.T) {
 	// 2) 非图片内容应被拦截，且不会写入歌单
 	uploadedCover = false
 	editBody = ""
-	rec = doMultipart(t, appServer.URL+"/api/feiniu/playlist/cover", initResp.Token,
+	rec = doMultipart(t, appServer.URL+"/api/feiniu/playlist/cover", token,
 		map[string]string{"guid": "pl-e2e-1", "name": "我的歌单"}, "file", "fake.png", []byte("<html>403 Forbidden</html>"))
 	var badResp struct {
 		Success bool   `json:"success"`
@@ -283,7 +273,7 @@ func TestUploadPlaylistCoverEndToEnd(t *testing.T) {
 	}
 
 	// 3) 缺少 guid 应报错
-	rec = doMultipart(t, appServer.URL+"/api/feiniu/playlist/cover", initResp.Token,
+	rec = doMultipart(t, appServer.URL+"/api/feiniu/playlist/cover", token,
 		map[string]string{"name": "我的歌单"}, "file", "cover.png", e2ePNG)
 	var noGuid struct {
 		Success bool   `json:"success"`
@@ -338,15 +328,10 @@ func TestImportPlaylistSlowCoverDoesNotHang(t *testing.T) {
 	appServer := httptest.NewServer(server.NewServer(cfg, db, GetFrontendFileSystem()).Handler())
 	defer appServer.Close()
 
-	initRec := doJSON(t, appServer.URL+"/api/auth/init", "", `{"username":"admin","password":"pass1234"}`)
-	var initResp struct {
-		Success bool   `json:"success"`
-		Token   string `json:"token"`
-	}
-	mustUnmarshal(t, initRec, &initResp)
+	token := "gateway-admin"
 
-	connectBody := `{"server_url":"` + fnServer.URL + `","username":"tester","password":"123456"}`
-	doJSON(t, appServer.URL+"/api/feiniu/connect", initResp.Token, connectBody)
+	connectBody := `{"server_url":"` + fnServer.URL + `","token":"mock-token"}`
+	doJSON(t, appServer.URL+"/api/feiniu/session", token, connectBody)
 
 	importBody := `{
 		"name":"慢图床测试",
@@ -355,7 +340,7 @@ func TestImportPlaylistSlowCoverDoesNotHang(t *testing.T) {
 	}`
 
 	start := time.Now()
-	rec := doJSON(t, appServer.URL+"/api/feiniu/playlist/import", initResp.Token, importBody)
+	rec := doJSON(t, appServer.URL+"/api/feiniu/playlist/import", token, importBody)
 	elapsed := time.Since(start)
 
 	var resp struct {
@@ -407,7 +392,7 @@ func doMultipart(t *testing.T, url, token string, fields map[string]string, file
 	}
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
+		setGatewayTestHeaders(req)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

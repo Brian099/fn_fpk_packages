@@ -44,7 +44,8 @@ func NewClient(db *database.DB) *Client {
 			Timeout: 30 * time.Second,
 		},
 	}
-	_ = c.InitFromDB(context.Background())
+	// 登录态改由飞牛统一网关/系统登录态关联提供，运行时通过 SetSessionToken 注入。
+	// 不再从旧版数据库读取账号密码并自动登录。
 	return c
 }
 
@@ -140,6 +141,30 @@ func (c *Client) SetAuth(ctx context.Context, serverURL, username, rawPassword, 
 	}
 
 	return loginResp, nil
+}
+
+// SetSessionToken 使用飞牛系统登录态关联得到的 music-token 建立会话（不保存密码）。
+// serverURL 为当前系统访问地址（前端传入 location.origin）。
+func (c *Client) SetSessionToken(serverURL, token string) error {
+	normURL := normalizeURL(serverURL)
+	token = strings.TrimSpace(token)
+	if normURL == "" {
+		return errors.New("服务器地址不能为空")
+	}
+	if token == "" {
+		return errors.New("登录态令牌不能为空")
+	}
+
+	c.mu.Lock()
+	c.serverURL = normURL
+	c.userToken = token
+	c.username = ""
+	c.passwordHash = ""
+	c.accessCode = ""
+	c.deviceID = ""
+	c.lastLoginAt = time.Now().Unix()
+	c.mu.Unlock()
+	return nil
 }
 
 // Disconnect 断开连接并清除配置
@@ -280,6 +305,9 @@ func (c *Client) ensureLogin(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	if c.passwordHash == "" || c.username == "" {
+		return errors.New("飞牛音乐登录态已失效，请重新关联飞牛音乐")
+	}
 	if c.serverURL == "" || c.username == "" || c.passwordHash == "" {
 		return errors.New("飞牛 NAS 未配置登录账号或密码")
 	}
@@ -383,7 +411,7 @@ func (c *Client) doRequestInternal(ctx context.Context, method, path string, bod
 
 	if isUnauthorized {
 		if retryCount >= 1 {
-			return errors.New("飞牛 NAS 登录态已失效且自动重连失败，请重新配置密码")
+			return errors.New("飞牛音乐登录态已失效，请重新关联飞牛音乐")
 		}
 		// 触发自动重新登录
 		if err := c.ensureLogin(ctx); err != nil {
@@ -472,7 +500,7 @@ func (c *Client) uploadCover(ctx context.Context, path string, data []byte, file
 		strings.Contains(strings.ToLower(parsed.Msg), "invalid token")
 	if isUnauthorized {
 		if retryCount >= 1 {
-			return "", errors.New("飞牛 NAS 登录态已失效且自动重连失败，请重新配置密码")
+			return "", errors.New("飞牛音乐登录态已失效，请重新关联飞牛音乐")
 		}
 		if err := c.ensureLogin(ctx); err != nil {
 			return "", fmt.Errorf("登录失效且重连失败: %w", err)

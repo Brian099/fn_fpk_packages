@@ -111,7 +111,23 @@ func (c *Client) GetSharedAccessibleFolders() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parsePaths(data)
+}
 
+// GetUserAccessibleFolders 实时查询当前用户（uid 必须来自可信网关 Header）的个人授权目录列表。
+// 对应 Scope：trim.file.userAccess。
+func (c *Client) GetUserAccessibleFolders(uid int64) ([]string, error) {
+	if uid <= 0 {
+		return nil, fmt.Errorf("无效的用户 UID")
+	}
+	data, err := c.call("trim.file.getUserAccessibleFolders", map[string]any{"uid": uid})
+	if err != nil {
+		return nil, err
+	}
+	return parsePaths(data)
+}
+
+func parsePaths(data map[string]any) ([]string, error) {
 	pathsRaw, ok := data["paths"]
 	if !ok {
 		return nil, fmt.Errorf("开放 API 响应缺少 paths 字段")

@@ -4,6 +4,8 @@ LOG_FILE="${TRIM_PKGVAR}/info.log"
 PID_FILE="${TRIM_PKGVAR}/app.pid"
 APP_BIN="${TRIM_APPDEST}/music-toolkit-linux-amd64"
 BIN_DIR="${TRIM_APPDEST}/bin"
+SOCKET_PATH="${TRIM_APPDEST}/app.sock"
+GATEWAY_PREFIX="/app/music-toolkit"
 
 log_msg() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> ${LOG_FILE}
@@ -24,17 +26,10 @@ start_process() {
         fi
     fi
 
-    # 导出环境变量
-    export PORT="${TRIM_SERVICE_PORT:-6826}"
+    # 导出环境变量：统一网关只通过 Unix Socket 转发请求，不再监听端口
+    export SOCKET_PATH
+    export GATEWAY_PREFIX
     export DB_PATH="${TRIM_PKGVAR}/music_toolkit.db"
-    
-    if [ -n "$TRIM_DATA_ACCESSIBLE_PATHS" ]; then
-        export MUSIC_DIR="${TRIM_DATA_ACCESSIBLE_PATHS}"
-    elif [ -n "$TRIM_DATA_SHARE_PATHS" ]; then
-        export MUSIC_DIR="${TRIM_DATA_SHARE_PATHS}"
-    else
-        export MUSIC_DIR="/music"
-    fi
     export OUTPUT_DIR="${TRIM_PKGVAR}/output"
     mkdir -p "${OUTPUT_DIR}" "${TRIM_PKGVAR}" 2>/dev/null
 
@@ -55,6 +50,7 @@ start_process() {
 
 stop_process() {
     log_msg "Stopping Music Toolkit process ..."
+    rm -f "${SOCKET_PATH}" 2>/dev/null
 
     if [ -r "${PID_FILE}" ]; then
         pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
@@ -80,6 +76,8 @@ stop_process() {
             rm -f "${PID_FILE}"
         fi
     fi
+
+    rm -f "${SOCKET_PATH}" 2>/dev/null
 
     return 0
 }

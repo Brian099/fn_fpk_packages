@@ -3,11 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="__APP_BASE_HREF__/">
     <title>音乐工具箱 (Music Toolkit) - 格式修复与声学指纹去重</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="static/style.css">
+    <script>window.__APP_BASE__ = "__APP_BASE_HREF__";</script>
 </head>
 <body class="dark-theme">
     <div class="app-container">
@@ -42,9 +44,9 @@
                     <span class="label" id="music-dir-label">未挂载</span>
                     <button type="button" id="btn-authorize-dir" class="chip-authorize" title="点击选择并授权音乐目录（无需重启，立即生效）">＋授权目录</button>
                 </div>
-                <div class="chip" id="chip-feiniu" title="飞牛 NAS 音乐连接状态">
+                <div class="chip" id="chip-feiniu" title="飞牛音乐关联状态">
                     <span class="dot"></span>
-                    <span class="label" id="feiniu-chip-label">飞牛NAS</span>
+                    <span class="label" id="feiniu-chip-label">飞牛音乐</span>
                 </div>
             </div>
 
@@ -82,114 +84,14 @@
                     </button>
                 </nav>
 
-                <!-- 本地账号登出按钮 (已登录时显示) -->
-                <button id="btn-logout-local" class="btn-header-action" title="退出本地管理员账号" style="display: none;">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                    <span>退出本地</span>
-                </button>
-
-                <!-- 明暗主题切换 -->
+<!-- 明暗主题切换 -->
                 <button id="btn-toggle-theme" class="btn-theme-toggle" title="切换明暗主题">☀️</button>
             </div>
         </header>
 
         <!-- 主内容区域 -->
         <main class="app-main">
-            <!-- 全局系统解锁认证门户 (系统未解锁时展示) -->
-            <section id="system-auth-portal" class="auth-portal-wrapper" style="display: none;">
-                <div class="auth-portal-container glass-panel">
-                    <div class="auth-portal-header">
-                        <div class="auth-icon-badge">🔐</div>
-                        <h2>系统访问与权限解锁</h2>
-                        <p class="subtitle">系统强制要求登录本地管理员账号后方可使用全部音频工具。飞牛 NAS 音乐服务仅作为歌单管理的连接凭据，需在登录后于「飞牛音乐」页面单独连接。</p>
-                    </div>
-
-                    <!-- 本地账号登录 (首次设置 或 正常登录) -->
-                    <div id="panel-auth-local" class="auth-panel-content active">
-                        <!-- 首次初始化表单 -->
-                        <div id="auth-box-init" style="display: none;">
-                            <div class="auth-banner init-banner">
-                                <span class="badge-tag">首次使用初始化</span>
-                                <h4>🎉 创建系统管理员账号</h4>
-                                <p>检测到系统尚未创建管理员账号，请设定初始管理员用户名和密码。创建成功将自动登录并全量解锁系统功能。</p>
-                            </div>
-                            <form id="form-auth-init" class="config-form" style="margin-top: 16px;">
-                                <div class="form-group">
-                                    <label for="auth-init-username">管理员用户名</label>
-                                    <input type="text" id="auth-init-username" class="input-text" value="admin" placeholder="输入用户名，例如 admin" required>
-                                </div>
-                                <div class="form-group">
-                                    <label for="auth-init-password">设置密码</label>
-                                    <input type="password" id="auth-init-password" class="input-text" placeholder="输入密码 (至少 4 位)" required minlength="4">
-                                </div>
-                                <div class="form-group">
-                                    <label for="auth-init-password-confirm">确认密码</label>
-                                    <input type="password" id="auth-init-password-confirm" class="input-text" placeholder="再次输入密码" required minlength="4">
-                                </div>
-                                <button type="submit" id="btn-auth-init-submit" class="btn btn-primary btn-block">
-                                    🚀 创建管理员并解锁系统
-                                </button>
-                            </form>
-                        </div>
-
-                        <!-- 正常登录表单 -->
-                        <div id="auth-box-login">
-                            <div class="auth-banner login-banner">
-                                <span class="badge-tag">本地密码登录</span>
-                                <h4>👤 系统管理员登录</h4>
-                                <p>请输入之前创建的管理员用户名和密码，登录成功即可解锁系统全套工具。</p>
-                            </div>
-                            <form id="form-auth-login" class="config-form" style="margin-top: 16px;">
-                                <div class="form-group">
-                                    <label for="auth-login-username">用户名</label>
-                                    <input type="text" id="auth-login-username" class="input-text" placeholder="请输入用户名" required>
-                                </div>
-                                <div class="form-group">
-                                    <label for="auth-login-password">登录密码</label>
-                                    <input type="password" id="auth-login-password" class="input-text" placeholder="请输入密码" required>
-                                </div>
-                                <button type="submit" id="btn-auth-login-submit" class="btn btn-primary btn-block">
-                                    🔓 登录并解锁系统
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <!-- 解锁功能特性一览 -->
-                    <div class="auth-features-preview">
-                        <div class="feature-item">
-                            <span class="feature-icon">🔍</span>
-                            <div>
-                                <h5>格式一致性检查</h5>
-                                <p>Magic Bytes 真实特征识别</p>
-                            </div>
-                        </div>
-                        <div class="feature-item">
-                            <span class="feature-icon">🎵</span>
-                            <div>
-                                <h5>Songloft 音频去重</h5>
-                                <p>声学指纹聚类高精度比对</p>
-                            </div>
-                        </div>
-                        <div class="feature-item">
-                            <span class="feature-icon">💎</span>
-                            <div>
-                                <h5>真假无损辨别</h5>
-                                <p>高频频谱衰减与伪无损识别</p>
-                            </div>
-                        </div>
-                        <div class="feature-item">
-                            <span class="feature-icon">📋</span>
-                            <div>
-                                <h5>多平台歌单同步</h5>
-                                <p>网易/QQ/汽水音乐解析导出</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- TAB 1: 格式一致性检查器 -->
+<!-- TAB 1: 格式一致性检查器 -->
             <section id="tab-format" class="tab-content active">
                 <div class="grid-layout">
                     <!-- 折叠后展开按钮 -->
@@ -228,10 +130,10 @@
                                 </div>
                                 <select id="fmt-dir-select" class="select-input dir-quick-select" title="快速选择已挂载的音乐库">
                                     <option value="__ALL__">🌐 全部音乐库 (合并扫描)</option>
-                                    <option value="__CUSTOM__">✏️ 自定义路径 / 手动输入...</option>
                                 </select>
                                 <div class="input-with-action" style="margin-top: 6px;">
-                                    <input type="text" id="fmt-music-dir" class="input-text" placeholder="例如：/music 或 /vol1/1000/music">
+                                    <input type="text" id="fmt-music-dir" class="input-text" placeholder="请先授权音乐目录" readonly>
+                                    <button type="button" class="btn-input-refresh btn-auth-dir" id="btn-auth-fmt-dir" title="选择并授权个人音乐目录（仅当前用户可用）">＋授权</button>
                                     <button type="button" class="btn-input-refresh" id="btn-refresh-fmt-dir" title="重新查询该目录音乐数量">🔄</button>
                                 </div>
                                 <div class="dir-stats-badge" id="fmt-dir-stats">
@@ -408,10 +310,10 @@
                                 </div>
                                 <select id="dedup-dir-select" class="select-input dir-quick-select" title="快速选择已挂载的音乐库">
                                     <option value="__ALL__">🌐 全部音乐库 (合并扫描)</option>
-                                    <option value="__CUSTOM__">✏️ 自定义路径 / 手动输入...</option>
                                 </select>
                                 <div class="input-with-action" style="margin-top: 6px;">
-                                    <input type="text" id="dedup-music-dir" class="input-text" placeholder="例如：/music 或 /vol1/1000/music">
+                                    <input type="text" id="dedup-music-dir" class="input-text" placeholder="请先授权音乐目录" readonly>
+                                    <button type="button" class="btn-input-refresh btn-auth-dir" id="btn-auth-dedup-dir" title="选择并授权个人音乐目录（仅当前用户可用）">＋授权</button>
                                     <button type="button" class="btn-input-refresh" id="btn-refresh-dedup-dir" title="重新查询该目录音乐数量">🔄</button>
                                 </div>
                                 <div class="dir-stats-badge" id="dedup-dir-stats">
@@ -581,10 +483,10 @@
                                  </div>
                                  <select id="lossless-dir-select" class="select-input dir-quick-select" title="快速选择已挂载的音乐库">
                                      <option value="__ALL__">🌐 全部音乐库 (合并扫描)</option>
-                                     <option value="__CUSTOM__">✏️ 自定义路径 / 手动输入...</option>
                                  </select>
                                  <div class="input-with-action" style="margin-top: 6px;">
-                                     <input type="text" id="lossless-music-dir" class="input-text" placeholder="例如：/music 或 /vol1/1000/music">
+                                     <input type="text" id="lossless-music-dir" class="input-text" placeholder="请先授权音乐目录" readonly>
+                                     <button type="button" class="btn-input-refresh btn-auth-dir" id="btn-auth-lossless-dir" title="选择并授权个人音乐目录（仅当前用户可用）">＋授权</button>
                                      <button type="button" class="btn-input-refresh" id="btn-refresh-lossless-dir" title="重新查询该目录音乐数量">🔄</button>
                                  </div>
                                  <div class="dir-stats-badge" id="lossless-dir-stats">
@@ -965,44 +867,20 @@
                             </button>
                         </div>
 
-                        <!-- 飞牛 NAS 连接配置 -->
-                        <div class="feiniu-auth-box">
-                            <div class="box-header">
-                                <span class="box-title">🔐 飞牛 NAS 连接凭据</span>
-                                <span class="status-indicator-badge" id="fn-auth-status-badge">未连接</span>
-                            </div>
+<!-- 飞牛音乐登录态关联 -->
+                <div class="feiniu-auth-box">
+                    <div class="box-header">
+                        <span class="box-title">🎵 飞牛音乐账号</span>
+                        <span class="status-indicator-badge" id="fn-auth-status-badge">未关联</span>
+                    </div>
+                    <p class="input-hint" style="margin-top: 8px;">使用当前飞牛系统登录态自动关联飞牛音乐，无需输入用户名和密码。</p>
+                    <div class="btn-group-row" style="margin-top: 10px;">
+                        <button type="button" id="btn-fn-connect" class="btn btn-primary" style="flex: 1;">🔗 关联飞牛音乐</button>
+                        <button type="button" id="btn-fn-disconnect" class="btn btn-secondary" title="解除当前飞牛音乐关联">解除关联</button>
+                    </div>
+                </div>
 
-                            <form id="form-feiniu-connect" class="config-form" style="margin-top: 10px;">
-                                <div class="form-group">
-                                    <label for="fn-server-url">飞牛 NAS 服务地址</label>
-                                    <input type="text" id="fn-server-url" class="input-text" value="http://172.17.0.1:5666" placeholder="例如：http://172.17.0.1:5666" required>
-                                </div>
-                                <div class="form-group">
-                                    <label for="fn-username">飞牛用户名</label>
-                                    <input type="text" id="fn-username" class="input-text" placeholder="例如：admin" required>
-                                </div>
-                                <div class="form-group">
-                                    <label for="fn-password">登录密码</label>
-                                    <input type="password" id="fn-password" class="input-text" placeholder="飞牛系统登录密码" required>
-                                    <span class="input-hint">密码仅在本地生成 SHA-256 哈希传输并持久化，支持 401 自动无感重连</span>
-                                </div>
-                                <div class="form-group">
-                                    <label for="fn-access-code">安全码 (可选)</label>
-                                    <input type="password" id="fn-access-code" class="input-text" placeholder="若 NAS 开启了安全码保护请输入">
-                                </div>
-
-                                <div class="btn-group-row">
-                                    <button type="submit" id="btn-fn-connect" class="btn btn-primary" style="flex: 1;">
-                                        ⚡ 连接 / 重新登录
-                                    </button>
-                                    <button type="button" id="btn-fn-disconnect" class="btn btn-secondary" title="断开连接并清除凭据">
-                                        断开
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-
-                        <div class="divider"></div>
+                <div class="divider"></div>
 
                         <!-- 快速新建歌单 -->
                         <form id="form-fn-create-playlist" class="config-form">
@@ -1310,10 +1188,9 @@
 
     <script type="module">
       // 引入飞牛前端 SDK，暴露到全局供 app.js 使用（仅在用户点击授权时调用）
-      import { TrimApp } from '/static/trimapp.js';
+      import { TrimApp } from './static/trimapp.js';
       window.TrimApp = TrimApp;
     </script>
-    <script src="/static/app.js"></script>
+    <script src="static/app.js"></script>
 </body>
 </html>
-

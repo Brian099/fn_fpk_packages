@@ -125,8 +125,8 @@ func (f *FileOperator) ProcessMismatched(filePath, outputDir, action string, kee
 	return false, "", "未知操作"
 }
 
-// MoveToRecycleBin 安全移入回收站
-func (f *FileOperator) MoveToRecycleBin(filePath, recycleDir string) (bool, string, string) {
+// MoveToRecycleBin 安全移入回收站。musicRoot 为包含该文件的已授权音乐目录。
+func (f *FileOperator) MoveToRecycleBin(filePath, recycleDir, musicRoot string) (bool, string, string) {
 	if _, err := os.Stat(filePath); os.IsNotExist(err) {
 		return false, "", "文件不存在"
 	}
@@ -136,14 +136,25 @@ func (f *FileOperator) MoveToRecycleBin(filePath, recycleDir string) (bool, stri
 	}
 
 	absFile, _ := filepath.Abs(filePath)
-	absMusic, _ := filepath.Abs(f.MusicDir)
+	absMusic := ""
+	if musicRoot != "" {
+		absMusic, _ = filepath.Abs(musicRoot)
+	}
+	if absMusic == "" {
+		absMusic = filepath.Dir(absFile)
+	}
 
 	rel, err := filepath.Rel(absMusic, absFile)
-	if err != nil {
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
 		rel = filepath.Base(absFile)
 	}
 
 	targetPath := filepath.Join(recycleDir, rel)
+	absRecycle, _ := filepath.Abs(recycleDir)
+	absTarget, _ := filepath.Abs(targetPath)
+	if absTarget != absRecycle && !strings.HasPrefix(absTarget, absRecycle+string(os.PathSeparator)) {
+		targetPath = filepath.Join(absRecycle, filepath.Base(absFile))
+	}
 	os.MkdirAll(filepath.Dir(targetPath), 0755)
 
 	if _, err := os.Stat(targetPath); err == nil {

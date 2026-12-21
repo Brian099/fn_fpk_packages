@@ -134,6 +134,11 @@ body.light-theme {
     box-sizing: border-box;
 }
 
+html {
+    /* 始终为右侧垂直滚动条预留空间：页面变高出现/消失滚动条时，内容不再左右跳动 */
+    scrollbar-gutter: stable;
+}
+
 body {
     font-family: var(--font-main);
     background-color: var(--bg-page);

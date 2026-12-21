@@ -2,9 +2,6 @@
 
 const API = {
     authStatus: '/api/auth/status',
-    authInit: '/api/auth/init',
-    authLogin: '/api/auth/login',
-    authLogout: '/api/auth/logout',
     systemStatus: '/api/system/status',
     dirStats: '/api/system/dir-stats',
     formatScan: '/api/format/scan',
@@ -31,7 +28,7 @@ const API = {
     playlistHistoryDelete: '/api/playlist/history-delete',
     playlistHistoryClear: '/api/playlist/history-clear',
     playlistExport: '/api/playlist/export',
-    feiniuConnect: '/api/feiniu/connect',
+    feiniuSession: '/api/feiniu/session',
     feiniuStatus: '/api/feiniu/status',
     feiniuDisconnect: '/api/feiniu/disconnect',
     feiniuPlaylists: '/api/feiniu/playlists',
@@ -48,34 +45,14 @@ const API = {
     audioStream: '/api/audio/stream'
 };
 
-// 拦截原生 fetch 以自动附加 Bearer 凭据并在 401 时提醒
-const originalFetch = window.fetch;
-window.fetch = async function(url, options = {}) {
-    options = options || {};
-    options.headers = options.headers || {};
-    const token = localStorage.getItem('music_toolkit_token');
-    if (token) {
-        if (options.headers instanceof Headers) {
-            if (!options.headers.has('Authorization')) {
-                options.headers.set('Authorization', `Bearer ${token}`);
-            }
-        } else if (Array.isArray(options.headers)) {
-            const hasAuth = options.headers.some(([k]) => k.toLowerCase() === 'authorization');
-            if (!hasAuth) options.headers.push(['Authorization', `Bearer ${token}`]);
-        } else {
-            if (!options.headers['Authorization'] && !options.headers['authorization']) {
-                options.headers['Authorization'] = `Bearer ${token}`;
-            }
-        }
-    }
-    const response = await originalFetch(url, options);
-    if (response.status === 401 && typeof url === 'string' && !url.includes('/api/auth/')) {
-        if (typeof checkAuthStatus === 'function') {
-            checkAuthStatus();
-        }
-    }
-    return response;
-};
+// 统一网关下所有请求都是同源地址，登录态由飞牛系统 Cookie 自动携带。
+const APP_BASE = (window.__APP_BASE__ || '').replace(/\/+$/, '');
+if (APP_BASE) {
+    Object.keys(API).forEach(key => {
+        if (API[key].startsWith('/')) API[key] = APP_BASE + API[key];
+    });
+}
+const originalFetch = window.fetch.bind(window);
 
 // 状态对象
 const state = {
@@ -319,39 +296,151 @@ async function fetchSystemStatus() {
     }
 }
 
+// 独立浏览器页面（统一网关 url 入口）的授权回调 state 存储键
+const APP_AUTH_STATE_KEY = 'music_toolkit_app_auth_state';
+
+const APP_AUTH_RESULT_MESSAGE = 'music-toolkit-app-auth-result';
+
+// 处理飞牛 App Auth 路由授权回调（?status=success&method=pickUserFile&state=...&path=[...]）
+async function handleAppAuthCallback() {
+    if (!window.TrimApp) return;
+    try {
+        const sdk = new window.TrimApp({ appName: 'music-toolkit' });
+        const result = sdk.parseAppAuthCallback(window.location.href);
+        // 普通打开页面时没有这些参数，直接跳过
+        if (!result || !result.method || !result.status) return;
+
+        try {
+            window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+        } catch (e) {}
+
+        // 选择器是在独立弹窗中打开的：把结果回传给打开弹窗的页面（由它校验 state），然后关闭弹窗。
+        if (window.opener && window.opener !== window) {
+            try {
+                window.opener.postMessage({ type: APP_AUTH_RESULT_MESSAGE, result }, window.location.origin);
+            } catch (e) {}
+            try { window.close(); } catch (e) {}
+            return;
+        }
+
+        // 兼容 _self 同窗口跳转授权模式
+        let expected = '';
+        try {
+            expected = sessionStorage.getItem(APP_AUTH_STATE_KEY) || '';
+            sessionStorage.removeItem(APP_AUTH_STATE_KEY);
+        } catch (e) {}
+        if (result.appName && result.appName !== 'music-toolkit') return;
+        if (!expected || result.state !== expected) {
+            showToast('授权回调校验失败，请重新点击「＋授权」', 'error');
+            return;
+        }
+        if (result.status === 'success') {
+            showToast('目录授权成功，正在刷新…', 'success');
+            await fetchSystemStatus();
+        } else if (result.status === 'cancel') {
+            showToast('已取消目录授权', 'info');
+        } else {
+            showToast('目录授权失败：' + (result.error || result.status), 'error');
+        }
+    } catch (e) {
+        console.error('处理授权回调失败:', e);
+    }
+}
+
+// 等待弹窗模式的 App Auth 授权结果；由打开弹窗的页面校验 state。
+function waitForAppAuthResult(pop, expectedState, timeoutMs = 300000) {
+    return new Promise((resolve, reject) => {
+        let settled = false;
+        let timer = null;
+        let closedSince = 0;
+        const finish = (err, value) => {
+            if (settled) return;
+            settled = true;
+            if (timer) clearInterval(timer);
+            window.removeEventListener('message', onMessage);
+            if (err) reject(err); else resolve(value);
+        };
+        const onMessage = (ev) => {
+            if (ev.origin !== window.location.origin) return;
+            const data = ev.data;
+            if (!data || data.type !== APP_AUTH_RESULT_MESSAGE || !data.result) return;
+            const result = data.result;
+            if (result.method !== 'pickUserFile') return;
+            if (result.appName && result.appName !== 'music-toolkit') return;
+            if (result.state !== expectedState) {
+                finish(new Error('授权回调 state 校验失败，请重试'));
+                return;
+            }
+            finish(null, result);
+        };
+        window.addEventListener('message', onMessage);
+        const started = Date.now();
+        timer = setInterval(() => {
+            if (pop && pop.closed) {
+                if (!closedSince) closedSince = Date.now();
+                else if (Date.now() - closedSince > 3000) finish(new Error('授权窗口已关闭，未完成目录授权'));
+            } else {
+                closedSince = 0;
+            }
+            if (Date.now() - started > timeoutMs) finish(new Error('授权窗口等待超时，请重试'));
+        }, 500);
+    });
+}
+
 // 打开飞牛目录选择器并授权音乐目录（授权后 ACL 即时生效，无需重启应用）
 async function authorizeMusicDir() {
     if (!window.TrimApp) {
         showToast('飞牛 SDK 未加载，无法打开目录选择器', 'error');
         return;
     }
+    let pop = null;
     try {
         const sdk = new window.TrimApp({ appName: 'music-toolkit' });
 
-        // 独立浏览器页面无宿主桥接能力，走路由授权
-        if (sdk.isStandaloneWeb) {
-            await sdk.openAppAuth('pickSharedFile', {
-                appName: 'music-toolkit',
-                sidebarGroup: ['myFiles', 'otherShare', 'favorites'],
-                redirectUri: window.location.pathname,
-                state: 'music-toolkit-auth',
-            }, { target: '_self' });
-            return;
+        // type:url 入口在独立浏览器标签页中打开，没有宿主桥接，直接 pickUserFile 会报 host bridge 不可用。
+        // 官方支持的方式是 App Auth 路由授权。这里改为较小的弹窗（不占满屏幕），
+        // 并在 await 之前同步预开 about:blank 窗口，避免浏览器把弹窗当广告拦截。
+        const popW = 1120, popH = 760;
+        const left = Math.max(0, Math.round((window.screenX || 0) + ((window.outerWidth || popW) - popW) / 2));
+        const top = Math.max(0, Math.round((window.screenY || 0) + ((window.outerHeight || popH) - popH) / 2));
+        const features = `popup=yes,width=${popW},height=${popH},left=${left},top=${top},resizable=yes,scrollbars=yes`;
+        pop = window.open('about:blank', 'music_toolkit_auth', features);
+        if (pop) {
+            try {
+                pop.document.title = '选择音乐目录 - 飞牛音乐工具箱';
+                pop.document.body.style.cssText = 'margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;color:#666;';
+                pop.document.body.textContent = '正在打开目录选择器…';
+            } catch (e) {}
         }
 
-        const result = await sdk.pickSharedFile({
-            title: '选择音乐目录并授权',
-            okText: '确认授权',
+        // 不再 await sdk.ready()：在 url 独立页面里它会等待 1.5 秒宿主探测超时，
+        // 这就是点击「＋授权」后要卡一会儿才弹出授权页的原因。
+        // buildAppAuthUrl 对顶层页面直接用 window.location.origin 生成 URL，不需要宿主探测。
+        // 本应用入口固定是 type:url（独立页面），因此直接走 App Auth 弹窗流程。
+        if (!pop) throw new Error('浏览器阻止了授权弹窗，请允许弹窗后重试');
+        const state = 'mt-auth-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+        try { sessionStorage.setItem(APP_AUTH_STATE_KEY, state); } catch (e) {}
+        const authUrl = await sdk.buildAppAuthUrl('pickUserFile', {
+            appName: 'music-toolkit',
+            directory: true,
             sidebarGroup: ['myFiles', 'otherShare', 'favorites'],
+            redirectUri: window.location.pathname,
+            state,
         });
-
-        if (result && result.code === 0 && result.data && result.data.length) {
-            showToast(`已授权 ${result.data.length} 个目录，正在刷新…`, 'success');
+        const pending = waitForAppAuthResult(pop, state);
+        pop.location.href = authUrl;
+        const result = await pending;
+        try { if (!pop.closed) pop.close(); } catch (e) {}
+        if (result.status === 'success') {
+            showToast('目录授权成功，正在刷新…', 'success');
             await fetchSystemStatus();
+        } else if (result.status === 'cancel') {
+            showToast('已取消目录授权', 'info');
         } else {
-            showToast('未选择目录或授权已取消', 'warn');
+            showToast('目录授权失败：' + (result.error || result.status), 'error');
         }
     } catch (e) {
+        if (pop) { try { if (!pop.closed) pop.close(); } catch (e2) {} }
         console.error('授权音乐目录失败:', e);
         showToast('授权失败：' + (e && e.message ? e.message : e), 'error');
     }
@@ -367,94 +456,67 @@ function setupDirectorySelects(systemData) {
 
     const dirs = systemData.music_dirs || [];
     const totalStats = systemData.total_music_stats || systemData.music_stats || { total_files: 0, total_size: 0 };
-    const defaultDir = (dirs.length > 0 ? dirs[0].path : systemData.music_dir) || '/music';
 
     panels.forEach(p => {
         const sel = document.getElementById(p.selectId);
         const inp = document.getElementById(p.inputId);
+        const statsEl = document.getElementById(p.statsId);
         const refreshBtn = document.getElementById(p.refreshId);
         if (!sel || !inp) return;
 
-        // 如果下拉框尚未填充过选项
-        if (sel.getAttribute('data-initialized') !== 'true') {
-            sel.innerHTML = '';
+        const prev = inp.value;
 
-            // 1. 全部音乐库选项
-            const optAll = document.createElement('option');
-            optAll.value = '__ALL__';
-            optAll.textContent = `🌐 全部音乐库 (合并扫描 - 共 ${totalStats.total_files} 首)`;
-            sel.appendChild(optAll);
+        // 每次刷新都重建选项，授权新目录后立即出现在所有页面的下拉框中
+        sel.innerHTML = '';
+        const optAll = document.createElement('option');
+        optAll.value = '__ALL__';
+        optAll.textContent = dirs.length
+            ? `🌐 全部已授权目录 (合并扫描 - 共 ${totalStats.total_files} 首)`
+            : '暂无已授权音乐目录，请点击「＋授权」';
+        sel.appendChild(optAll);
 
-            // 2. 各个具体目录
-            dirs.forEach(d => {
-                const opt = document.createElement('option');
-                opt.value = d.path;
-                opt.textContent = `📁 ${d.path} (${d.total_files} 首 / ${formatBytes(d.total_size)})`;
-                sel.appendChild(opt);
-            });
+        dirs.forEach(d => {
+            const opt = document.createElement('option');
+            opt.value = d.path;
+            opt.textContent = `📁 ${d.path} (${d.total_files} 首 / ${formatBytes(d.total_size)})`;
+            sel.appendChild(opt);
+        });
 
-            // 3. 自定义输入选项
-            const optCustom = document.createElement('option');
-            optCustom.value = '__CUSTOM__';
-            optCustom.textContent = '✏️ 自定义路径 / 手动输入...';
-            sel.appendChild(optCustom);
+        // 只有一个目录时默认选该目录，多目录时默认全部；以前的手动路径不再接受
+        let target = '__ALL__';
+        if (dirs.length === 1) {
+            target = dirs[0].path;
+        } else if (dirs.length > 1 && prev && prev !== '__ALL__' && dirs.some(d => d.path === prev)) {
+            target = prev;
+        }
+        sel.value = target;
+        inp.value = dirs.length ? target : '';
 
-            // 默认选中：若只有1个目录则选中该目录，若有多个目录则默认选中第1个或全部
-            if (dirs.length > 1) {
-                sel.value = '__ALL__';
-                inp.value = '__ALL__';
-            } else if (dirs.length === 1) {
-                sel.value = dirs[0].path;
-                inp.value = dirs[0].path;
-            } else {
-                inp.value = defaultDir;
-            }
-
-            sel.setAttribute('data-initialized', 'true');
-
-            // 下拉选择切换事件
+        if (!sel.dataset.bound) {
+            sel.dataset.bound = '1';
             sel.addEventListener('change', () => {
                 const val = sel.value;
-                if (val === '__CUSTOM__') {
-                    inp.focus();
-                    inp.select();
-                } else {
-                    inp.value = val;
-                }
+                inp.value = dirs.length ? val : '';
                 syncAllPanelsDir(val, inp.value);
+                queryDirStats(val, p.statsId);
+            });
+        }
+        if (!inp.dataset.bound) {
+            inp.dataset.bound = '1';
+            inp.addEventListener('change', () => queryDirStats(inp.value, p.statsId));
+        }
+        if (refreshBtn && !refreshBtn.dataset.bound) {
+            refreshBtn.dataset.bound = '1';
+            refreshBtn.addEventListener('click', () => {
                 queryDirStats(inp.value, p.statsId);
             });
-
-            // 输入框修改事件
-            inp.addEventListener('input', () => {
-                const curVal = inp.value.trim();
-                // 检查是否匹配某个预设
-                let matched = false;
-                for (let i = 0; i < sel.options.length; i++) {
-                    if (sel.options[i].value === curVal) {
-                        sel.selectedIndex = i;
-                        matched = true;
-                        break;
-                    }
-                }
-                if (!matched) {
-                    sel.value = '__CUSTOM__';
-                }
-            });
-
-            inp.addEventListener('change', () => {
-                queryDirStats(inp.value, p.statsId);
-            });
-
-            if (refreshBtn) {
-                refreshBtn.addEventListener('click', () => {
-                    queryDirStats(inp.value, p.statsId);
-                });
-            }
         }
 
-        // 触发初次目录统计显示
-        queryDirStats(inp.value || defaultDir, p.statsId);
+        if (dirs.length > 0) {
+            queryDirStats(inp.value || '__ALL__', p.statsId);
+        } else if (statsEl) {
+            statsEl.innerHTML = '<span class="stats-loading">请先通过「＋授权」选择个人音乐目录</span>';
+        }
     });
 }
 
@@ -472,7 +534,7 @@ function syncAllPanelsDir(selectedVal, inputVal) {
         if (sel && sel.value !== selectedVal) {
             sel.value = selectedVal;
         }
-        if (inp && inp.value !== inputVal && selectedVal !== '__CUSTOM__') {
+        if (inp && inp.value !== inputVal) {
             inp.value = inputVal;
             queryDirStats(inputVal, p.statsId);
         }
@@ -527,20 +589,10 @@ function initNavTabs() {
     const tabs = document.querySelectorAll('.nav-tab');
     tabs.forEach(tab => {
         tab.addEventListener('click', () => {
-            const isUnlocked = state.authStatus && state.authStatus.unlocked;
             const targetId = tab.getAttribute('data-tab');
-
-            // 如果系统未解锁（未登录本地管理员），所有功能 Tab 均不可进入
-            if (!isUnlocked) {
-                showToast('系统尚未解锁：请先登录本地管理员账号', 'warning');
-                showAuthPortal();
-                return;
-            }
 
             tabs.forEach(t => t.classList.remove('active'));
             document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-
-            hideAuthPortal();
 
             tab.classList.add('active');
             const targetEl = document.getElementById(targetId);
@@ -1923,6 +1975,128 @@ window.deleteHistoryItem = async function(id) {
 
 // ==================== TAB 5: 飞牛音乐歌单管理器 ====================
 
+function readFnosMusicToken() {
+    // 飞牛音乐把登录令牌存在同源 Cookie music-token（非 HttpOnly，Path=/）。
+    const m = document.cookie.match(/(?:^|;\s*)music-token=([^;]*)/);
+    return m ? decodeURIComponent(m[1]) : '';
+}
+
+async function adoptFnosMusicSession(token) {
+    if (!token) return false;
+    try {
+        const res = await fetch(API.feiniuSession, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ server_url: window.location.origin, token })
+        });
+        const result = await res.json();
+        if (!result.success) {
+            showToast('飞牛音乐登录态关联失败: ' + (result.error || '未知错误'), 'error');
+            return false;
+        }
+        await checkFeiNiuStatus();
+        loadFeiNiuPlaylists();
+        return true;
+    } catch (e) {
+        console.error('接管飞牛音乐登录态失败:', e);
+        return false;
+    }
+}
+
+// 等待飞牛音乐 OAuth 弹窗回传登录结果。
+// 飞牛音乐 /music/oauth/result 在独立浏览器中不会只写 music-token Cookie，
+// 而是通过 postMessage / BroadcastChannel 把 {source, eventId, payload} 回传给 opener：
+// payload = {isOk:true, result:{type:'authenticated', token, user}} 或 {isOk:false, errMsg}。
+function waitForMusicOAuthResult(pop, timeoutMs = 120000) {
+    return new Promise((resolve, reject) => {
+        let settled = false;
+        let closedSince = 0;
+        let timer = null;
+        let bc = null;
+        const finish = (err, value) => {
+            if (settled) return;
+            settled = true;
+            if (timer) clearInterval(timer);
+            window.removeEventListener('message', onMessage);
+            if (bc) { try { bc.close(); } catch (e) {} }
+            if (err) reject(err); else resolve(value);
+        };
+        const processPayload = (data) => {
+            if (!data || data.source !== 'music-oauth-result' || !data.payload) return;
+            const payload = data.payload;
+            if (!payload.isOk) {
+                finish(new Error('飞牛音乐授权失败：' + (payload.errMsg || '未知错误')));
+                return;
+            }
+            const result = payload.result || {};
+            if (result.type === 'authenticated' && result.token) {
+                finish(null, { token: result.token, user: result.user || null });
+            } else if (result.type === 'prepared') {
+                finish(new Error('飞牛音乐尚未初始化，请先在飞牛音乐中完成初始化，再回来重试'));
+            } else {
+                finish(new Error('飞牛音乐授权结果缺少 userToken'));
+            }
+        };
+        const onMessage = (ev) => {
+            if (ev.origin !== window.location.origin) return;
+            processPayload(ev.data);
+        };
+        window.addEventListener('message', onMessage);
+        if (typeof BroadcastChannel !== 'undefined') {
+            try {
+                bc = new BroadcastChannel('music-oauth-result-channel');
+                bc.onmessage = (ev) => processPayload(ev.data);
+            } catch (e) { bc = null; }
+        }
+
+        const started = Date.now();
+        timer = setInterval(() => {
+            const token = readFnosMusicToken();
+            if (token) { finish(null, { token, user: null }); return; }
+            if (pop && pop.closed) {
+                if (!closedSince) closedSince = Date.now();
+                else if (Date.now() - closedSince > 3000) finish(new Error('授权窗口已关闭，未收到飞牛音乐授权结果'));
+            } else {
+                closedSince = 0;
+            }
+            if (Date.now() - started > timeoutMs) finish(new Error('飞牛音乐授权超时，请重试'));
+        }, 500);
+    });
+}
+
+async function linkFeiNiuMusic() {
+    let token = readFnosMusicToken();
+    if (token) {
+        if (await adoptFnosMusicSession(token)) {
+            showToast('已使用飞牛系统登录态关联飞牛音乐', 'success');
+        }
+        return;
+    }
+    try {
+        // 没有飞牛音乐 Cookie 时，走飞牛音乐的 NAS OAuth 流程（与飞牛音乐网页端自己的登录弹窗一致）。
+        // 注意：/music/oauth/result 在浏览器弹窗模式下通过 postMessage / BroadcastChannel 回传结果，
+        // 并不会把令牌写入当前页可读的 Cookie，所以必须监听回传消息。
+        const cfgRes = await originalFetch(window.location.origin + '/music/api/v1/sys/config', { credentials: 'include' });
+        const cfg = await cfgRes.json();
+        const clientId = cfg && cfg.data && cfg.data.nasOAuth ? cfg.data.nasOAuth.clientId : '';
+        if (!clientId) throw new Error('未获取到飞牛音乐 OAuth 配置');
+        const redirect = encodeURIComponent(window.location.origin + '/music/oauth/result');
+        const url = `${window.location.origin}/signin?client_id=${encodeURIComponent(clientId)}&redirect_uri=${redirect}&app_name=brand.music`;
+        const pop = window.open(url, '_blank', 'width=980,height=760');
+        if (!pop) throw new Error('浏览器阻止了授权弹窗，请允许弹窗后重试');
+        showToast('请在弹出的飞牛音乐授权窗口中完成登录', 'info');
+        const authResult = await waitForMusicOAuthResult(pop);
+        try { if (!pop.closed) pop.close(); } catch (e) {}
+        token = authResult.token;
+        if (await adoptFnosMusicSession(token)) {
+            const user = authResult.user && (authResult.user.name || authResult.user.username);
+            showToast('已使用飞牛系统登录态关联飞牛音乐' + (user ? '：' + user : ''), 'success');
+        }
+    } catch (e) {
+        showToast('关联飞牛音乐失败: ' + (e && e.message ? e.message : e), 'error');
+    }
+}
+
 async function checkFeiNiuStatus() {
     try {
         const res = await fetch(API.feiniuStatus);
@@ -1937,48 +2111,28 @@ async function checkFeiNiuStatus() {
         const statSession = document.getElementById('stat-fn-session-status');
 
         if (data.connected) {
-            if (chip) {
-                chip.classList.add('active');
-            }
-            if (chipLabel) chipLabel.textContent = `飞牛: ${data.username || '已连接'}`;
+            if (chip) chip.classList.add('active');
+            if (chipLabel) chipLabel.textContent = `飞牛音乐: ${data.username || '已连接'}`;
             if (authBadge) {
                 authBadge.className = 'status-indicator-badge connected';
-                authBadge.textContent = '🟢 已连接';
+                authBadge.textContent = '🟢 已关联';
             }
-            if (statUser) statUser.textContent = data.username || '已登录';
+            if (statUser) statUser.textContent = data.username || '已关联';
             if (statSession) {
                 statSession.textContent = '已保活';
                 statSession.style.color = '#10b981';
             }
-
-            // 自动填充已保存的地址和用户名
-            const serverInput = document.getElementById('fn-server-url');
-            const userInput = document.getElementById('fn-username');
-            if (serverInput) {
-                if (data.server_url) {
-                    serverInput.value = data.server_url;
-                } else if (!serverInput.value) {
-                    serverInput.value = 'http://172.17.0.1:5666';
-                }
-            }
-            if (userInput && !userInput.value && data.username) userInput.value = data.username;
         } else {
-            if (chip) {
-                chip.classList.remove('active');
-            }
-            if (chipLabel) chipLabel.textContent = '飞牛NAS';
+            if (chip) chip.classList.remove('active');
+            if (chipLabel) chipLabel.textContent = '飞牛音乐';
             if (authBadge) {
                 authBadge.className = 'status-indicator-badge';
-                authBadge.textContent = data.error ? '🔴 连接失败' : '未连接';
+                authBadge.textContent = data.error ? '🔴 关联已失效' : '未关联';
             }
             if (statUser) statUser.textContent = data.username ? `${data.username} (离线)` : '-';
             if (statSession) {
-                statSession.textContent = '未连接';
+                statSession.textContent = '未关联';
                 statSession.style.color = 'var(--text-muted)';
-            }
-            const serverInput = document.getElementById('fn-server-url');
-            if (serverInput && !serverInput.value) {
-                serverInput.value = data.server_url || 'http://172.17.0.1:5666';
             }
         }
     } catch (e) {
@@ -1987,7 +2141,7 @@ async function checkFeiNiuStatus() {
 }
 
 function initFeiNiuManager() {
-    const connectForm = document.getElementById('form-feiniu-connect');
+    const connectBtn = document.getElementById('btn-fn-connect');
     const disconnectBtn = document.getElementById('btn-fn-disconnect');
     const createPlForm = document.getElementById('form-fn-create-playlist');
     const refreshPlBtn = document.getElementById('btn-fn-refresh-playlists');
@@ -1995,60 +2149,23 @@ function initFeiNiuManager() {
     const closeTracksBtn = document.getElementById('btn-fn-close-tracks');
     const purgeInvalidBtn = document.getElementById('btn-fn-purge-invalid');
 
-    // 连接表单提交
-    if (connectForm) {
-        connectForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const btn = document.getElementById('btn-fn-connect');
-            btn.disabled = true;
-            btn.textContent = '⏳ 正在连接...';
-
-            const payload = {
-                server_url: document.getElementById('fn-server-url').value.trim(),
-                username: document.getElementById('fn-username').value.trim(),
-                password: document.getElementById('fn-password').value,
-                access_code: document.getElementById('fn-access-code').value.trim()
-            };
-
-            try {
-                const res = await fetch(API.feiniuConnect, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await res.json();
-                if (result.success) {
-                    showToast(`飞牛 NAS 连接成功！欢迎 ${result.username}`, 'success');
-                    await checkFeiNiuStatus();
-                    await checkAuthStatus();
-                    loadFeiNiuPlaylists();
-                } else {
-                    showToast(`连接失败: ${result.error || '未知错误'}`, 'error');
-                    checkFeiNiuStatus();
-                    checkAuthStatus();
-                }
-            } catch (err) {
-                showToast(`请求异常: ${err.message}`, 'error');
-            } finally {
-                btn.disabled = false;
-                btn.textContent = '⚡ 连接 / 重新登录';
-            }
-        });
+    // 关联飞牛音乐：优先使用已登录的飞牛系统登录态（music-token Cookie），否则打开 NAS OAuth 授权弹窗
+    if (connectBtn) {
+        connectBtn.addEventListener('click', linkFeiNiuMusic);
     }
 
-    // 断开连接
+    // 解除后端内存中的飞牛音乐会话（不删除飞牛系统的 music-token Cookie）
     if (disconnectBtn) {
         disconnectBtn.addEventListener('click', async () => {
-            if (!confirm('确认断开飞牛 NAS 连接并清除本地存储的密码与 Token 凭据？')) return;
+            if (!confirm('确认解除当前飞牛音乐关联？')) return;
             try {
                 await fetch(API.feiniuDisconnect, { method: 'POST' });
-                showToast('已断开飞牛 NAS 连接', 'info');
+                showToast('已解除飞牛音乐关联', 'info');
                 state.feiniuPlaylists = [];
                 renderFeiNiuPlaylists([]);
                 await checkFeiNiuStatus();
-                await checkAuthStatus();
             } catch (err) {
-                showToast('断开失败: ' + err.message, 'error');
+                showToast('解除失败: ' + err.message, 'error');
             }
         });
     }
@@ -2763,200 +2880,35 @@ function initSidebarCollapse() {
     });
 }
 
-// ==================== 系统双重认证与权限管理 ====================
+// ==================== 飞牛统一网关登录态 ====================
 
-function showAuthPortal() {
-    const portal = document.getElementById('system-auth-portal');
-    if (portal) portal.style.display = 'flex';
-    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
-}
-
-function hideAuthPortal() {
-    const portal = document.getElementById('system-auth-portal');
-    if (portal) portal.style.display = 'none';
-}
-
+// 应用已去掉本地管理员账号登录：统一网关会校验飞牛系统登录态并注入 X-Trim-* 用户信息，
+// 应用只管理员可用（app/ui/config allUsers=false + 后端再次校验 X-Trim-Isadmin）。
 async function checkAuthStatus() {
     try {
-        const res = await originalFetch(API.authStatus, {
-            headers: {
-                'Authorization': `Bearer ${localStorage.getItem('music_toolkit_token') || ''}`
-            }
-        });
-        if (!res.ok) return null;
-        const data = await res.json();
+        const res = await originalFetch(API.authStatus);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            showToast(data.error || '未检测到飞牛系统登录态，请从飞牛桌面入口打开', 'error');
+            return null;
+        }
         state.authStatus = data;
 
-        // 本地登录态仅通过「退出登录」按钮体现（顶栏不再显示登录状态标签）
-        const logoutBtn = document.getElementById('btn-logout-local');
-        if (logoutBtn) logoutBtn.style.display = data.local_authenticated ? 'inline-flex' : 'none';
-
-        // 飞牛连接 Chip 状态
         const fnChip = document.getElementById('chip-feiniu');
         const fnLabel = document.getElementById('feiniu-chip-label');
         if (data.feiniu_connected) {
             if (fnChip) fnChip.classList.add('active');
-            if (fnLabel) fnLabel.textContent = `飞牛: ${data.feiniu_user || '已连接'}`;
+            if (fnLabel) fnLabel.textContent = `飞牛音乐: ${data.feiniu_user || '已连接'}`;
         } else {
             if (fnChip) fnChip.classList.remove('active');
-            if (fnLabel) fnLabel.textContent = '飞牛NAS';
+            if (fnLabel) fnLabel.textContent = '飞牛音乐';
         }
-
-        const lockIcons = document.querySelectorAll('.tab-lock-icon');
-        const toolTabs = document.querySelectorAll('.nav-tab:not([data-tab="tab-feiniu"])');
-
-        if (data.unlocked) {
-            // 系统全量解锁
-            toolTabs.forEach(t => t.classList.remove('locked'));
-            lockIcons.forEach(icon => icon.style.display = 'none');
-            hideAuthPortal();
-
-            // 如果当前无激活 Tab，默认激活格式检查
-            let activeTab = document.querySelector('.nav-tab.active');
-            if (!activeTab) {
-                const defaultTab = document.querySelector('.nav-tab[data-tab="tab-format"]');
-                if (defaultTab) {
-                    defaultTab.classList.add('active');
-                    const targetEl = document.getElementById('tab-format');
-                    if (targetEl) targetEl.classList.add('active');
-                }
-            }
-        } else {
-            // 系统未解锁，进入认证守卫模式
-            toolTabs.forEach(t => t.classList.add('locked'));
-            lockIcons.forEach(icon => icon.style.display = 'inline');
-            showAuthPortal();
-
-            // 根据是否已初始化切换显示创建账号或密码登录
-            const initBox = document.getElementById('auth-box-init');
-            const loginBox = document.getElementById('auth-box-login');
-            if (data.initialized) {
-                if (initBox) initBox.style.display = 'none';
-                if (loginBox) loginBox.style.display = 'block';
-            } else {
-                if (initBox) initBox.style.display = 'block';
-                if (loginBox) loginBox.style.display = 'none';
-            }
-        }
-
+        document.querySelectorAll('.tab-lock-icon').forEach(icon => icon.style.display = 'none');
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('locked'));
         return data;
     } catch (e) {
-        console.error('获取系统认证状态失败:', e);
+        console.error('检查飞牛系统登录状态失败:', e);
         return null;
-    }
-}
-
-function initAuthManager() {
-    // 首次使用创建管理员表单
-    const initForm = document.getElementById('form-auth-init');
-    if (initForm) {
-        initForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const username = document.getElementById('auth-init-username').value.trim();
-            const password = document.getElementById('auth-init-password').value;
-            const confirm = document.getElementById('auth-init-password-confirm').value;
-            const submitBtn = document.getElementById('btn-auth-init-submit');
-
-            if (!username) {
-                showToast('请输入用户名', 'warning');
-                return;
-            }
-            if (password.length < 4) {
-                showToast('密码长度至少需要 4 位', 'warning');
-                return;
-            }
-            if (password !== confirm) {
-                showToast('两次输入的密码不一致，请核对', 'error');
-                return;
-            }
-
-            submitBtn.disabled = true;
-            submitBtn.textContent = '⏳ 正在初始化...';
-
-            try {
-                const res = await originalFetch(API.authInit, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username, password })
-                });
-                const result = await res.json();
-                if (result.success && result.token) {
-                    localStorage.setItem('music_toolkit_token', result.token);
-                    showToast(`🎉 管理员账号创建成功！欢迎 ${result.username}，系统已解锁。`, 'success');
-                    await checkAuthStatus();
-                    await fetchSystemStatus();
-                    await checkFeiNiuStatus();
-                    loadFormatRecords();
-                } else {
-                    showToast(result.error || '创建管理员失败', 'error');
-                }
-            } catch (err) {
-                showToast('初始化请求异常: ' + err.message, 'error');
-            } finally {
-                submitBtn.disabled = false;
-                submitBtn.textContent = '🚀 创建管理员并解锁系统';
-            }
-        });
-    }
-
-    // 本地账号登录表单
-    const loginForm = document.getElementById('form-auth-login');
-    if (loginForm) {
-        loginForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const username = document.getElementById('auth-login-username').value.trim();
-            const password = document.getElementById('auth-login-password').value;
-            const submitBtn = document.getElementById('btn-auth-login-submit');
-
-            submitBtn.disabled = true;
-            submitBtn.textContent = '⏳ 正在登录...';
-
-            try {
-                const res = await originalFetch(API.authLogin, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username, password })
-                });
-                const result = await res.json();
-                if (result.success && result.token) {
-                    localStorage.setItem('music_toolkit_token', result.token);
-                    showToast(`🔓 登录成功！欢迎回来 ${result.username}`, 'success');
-                    await checkAuthStatus();
-                    await fetchSystemStatus();
-                    await checkFeiNiuStatus();
-                    loadFormatRecords();
-                } else {
-                    showToast(result.error || '登录失败，请检查账号密码', 'error');
-                }
-            } catch (err) {
-                showToast('登录请求异常: ' + err.message, 'error');
-            } finally {
-                submitBtn.disabled = false;
-                submitBtn.textContent = '🔓 登录并解锁系统';
-            }
-        });
-    }
-
-    // 本地账号退出登录
-    const logoutBtn = document.getElementById('btn-logout-local');
-    if (logoutBtn) {
-        logoutBtn.addEventListener('click', async () => {
-            if (!confirm('确认退出当前本地管理员登录？退出后若未连接飞牛音乐将重新锁定系统。')) return;
-            try {
-                await originalFetch(API.authLogout, {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${localStorage.getItem('music_toolkit_token') || ''}`
-                    }
-                });
-            } catch (e) {
-                // ignore
-            }
-            localStorage.removeItem('music_toolkit_token');
-            showToast('已退出本地账号', 'info');
-            await checkAuthStatus();
-        });
     }
 }
 
@@ -2973,22 +2925,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     initPlaylistExtractor();
     initFeiNiuManager();
     initFeiNiuImportModal();
-    initAuthManager();
 
-    // 授权目录按钮
+    // 顶栏授权按钮 + 每个检测页面内的个人授权按钮
     const authorizeBtn = document.getElementById('btn-authorize-dir');
     if (authorizeBtn) {
         authorizeBtn.addEventListener('click', authorizeMusicDir);
     }
+    document.querySelectorAll('.btn-auth-dir').forEach(btn => {
+        btn.addEventListener('click', authorizeMusicDir);
+    });
 
     const auth = await checkAuthStatus();
 
     // 系统状态与飞牛状态接口均需登录，未解锁时不再请求，避免 401 噪音
     if (auth && auth.unlocked) {
+        await handleAppAuthCallback();
         await fetchSystemStatus();
         await checkFeiNiuStatus();
+        // 浏览器已有飞牛音乐的 music-token（飞牛系统登录态关联）时，页面加载后自动接管
+        if (!state.feiniuStatus || !state.feiniuStatus.connected) {
+            const musicToken = readFnosMusicToken();
+            if (musicToken) await adoptFnosMusicSession(musicToken);
+        }
         loadFormatRecords();
     }
 });
-
-
